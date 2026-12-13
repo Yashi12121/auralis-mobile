@@ -132,11 +132,11 @@ function TrackCard({
 
   return (
     <div
-      className="group flex-shrink-0 w-[138px] md:w-[175px] cursor-pointer select-none"
+      className="group flex-shrink-0 w-[clamp(126px,38vw,176px)] snap-start md:w-[175px] cursor-pointer select-none"
       onClick={handleClick}
       onContextMenu={handleContextMenu}
     >
-      <div className="relative aspect-square w-full overflow-hidden rounded-control bg-border-alpha-14">
+      <div className="relative aspect-square w-full overflow-hidden rounded-item bg-border-alpha-14">
         {showRanks && (
           <div
             className={`absolute top-2 left-2 z-10 flex items-center justify-center min-w-[22px] h-[20px] px-1 rounded-[3px] text-[10px] font-bold tracking-tight ${
@@ -168,7 +168,7 @@ function TrackCard({
       </div>
 
       <div className="flex flex-col mt-[8px]">
-        <span className="truncate text-label font-[500] text-text-primary">
+        <span className="truncate text-[15px] font-[550] text-text-primary">
           {item.item.title}
         </span>
         <div className="flex min-w-0 items-center overflow-hidden text-body text-text-tertiary">
@@ -252,12 +252,12 @@ function AlbumCard({
 
   return (
     <div
-      className="group flex-shrink-0 w-[138px] md:w-[175px] cursor-pointer select-none"
+      className="group flex-shrink-0 w-[clamp(126px,38vw,176px)] snap-start md:w-[175px] cursor-pointer select-none"
       onPointerDown={() => prefetchCollection("album", item.item.id)}
       onClick={handleClick}
       onContextMenu={handleContextMenu}
     >
-      <div className="relative aspect-square w-full overflow-hidden rounded-control bg-border-alpha-14">
+      <div className="relative aspect-square w-full overflow-hidden rounded-item bg-border-alpha-14">
         {showRanks && (
           <div className="absolute top-2 left-2 z-10 flex items-center justify-center min-w-[22px] h-[20px] px-1 rounded-[3px] text-[10px] font-bold tracking-tight bg-bg-panel text-text-secondary">
             #{index + 1}
@@ -277,7 +277,7 @@ function AlbumCard({
         )}
       </div>
       <div className="flex flex-col mt-[8px]">
-        <span className="truncate text-label font-[500] text-text-primary">
+        <span className="truncate text-[15px] font-[550] text-text-primary">
           {item.item.title}
         </span>
         <div className="flex min-w-0 items-center overflow-hidden text-body text-text-tertiary">
@@ -360,12 +360,12 @@ function PlaylistCard({
 
   return (
     <div
-      className="group flex-shrink-0 w-[138px] md:w-[175px] cursor-pointer select-none"
+      className="group flex-shrink-0 w-[clamp(126px,38vw,176px)] snap-start md:w-[175px] cursor-pointer select-none"
       onPointerDown={() => prefetchCollection("playlist", item.item.id)}
       onClick={handleClick}
       onContextMenu={handleContextMenu}
     >
-      <div className="relative aspect-square w-full overflow-hidden rounded-control bg-border-alpha-14">
+      <div className="relative aspect-square w-full overflow-hidden rounded-item bg-border-alpha-14">
         {showRanks && (
           <div className="absolute top-2 left-2 z-10 flex items-center justify-center min-w-[22px] h-[20px] px-1 rounded-[3px] text-[10px] font-bold tracking-tight bg-bg-panel text-text-secondary">
             #{index + 1}
@@ -385,7 +385,7 @@ function PlaylistCard({
         )}
       </div>
       <div className="flex flex-col mt-[8px]">
-        <span className="truncate text-label font-[500] text-text-primary">
+        <span className="truncate text-[15px] font-[550] text-text-primary">
           {item.item.title}
         </span>
         <span className="truncate text-body text-text-tertiary">
@@ -444,7 +444,7 @@ function PopularTracksSection({
       />
 
       <ScrollableRow
-        className={`flex gap-[12px] md:gap-[28px] px-[14px] md:px-[24px] mt-[10px] md:mt-[12px] overflow-x-auto pb-[4px] ${rowClassName}`}
+        className={`flex snap-x snap-proximity scroll-px-[18px] gap-[14px] md:gap-[28px] px-[18px] md:px-[24px] mt-[10px] md:mt-[12px] overflow-x-auto pb-[4px] ${rowClassName}`}
       >
         {items.map((item, index) => (
           <PopularItemCard

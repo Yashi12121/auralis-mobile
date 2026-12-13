@@ -1,5 +1,5 @@
 import { Capacitor } from "@capacitor/core";
-import { syncNativePlaybackService } from "@/mobile/nativeAudio";
+import { listenForMediaControls, syncNativePlaybackService } from "@/mobile/nativeAudio";
 import { usePlayerStore } from "../store/playerStore";
 import { ApiError } from "@/shared/api";
 import { log } from "@/shared/utils/logger";
@@ -164,10 +164,8 @@ export class PlayerRuntime {
         state.currentTrack?.id !== prevState.currentTrack?.id
       ) {
         this.syncMediaSessionState(state.status);
-        const active =
-          state.status === "playing" || state.status === "loading";
         syncNativePlaybackService(
-          active && Boolean(state.currentTrack),
+          state.currentTrack ? state.status : "idle",
           state.currentTrack?.title,
           state.currentTrack?.artists,
         );
@@ -198,6 +196,15 @@ export class PlayerRuntime {
 
     this.setupDeviceChangeListener();
     this.setupMediaSession();
+    listenForMediaControls(command => {
+      const { dispatch } = usePlayerStore.getState();
+      switch (command) {
+        case "play": dispatch({ type: "RESUME_REQUESTED" }); break;
+        case "pause": dispatch({ type: "PAUSE_REQUESTED" }); break;
+        case "previous": dispatch({ type: "SKIP_PREVIOUS" }); break;
+        case "next": dispatch({ type: "SKIP_NEXT" }); break;
+      }
+    });
     log("green", "boot", "player runtime initialized");
   }
 
@@ -496,6 +503,8 @@ export class PlayerRuntime {
 
     audioEl.addEventListener("pause", () => {
       if (this.isResetting || audioEl !== this.audio) return;
+      // A natural end queues pause before ended. Keep the service alive for the next track.
+      if (audioEl.ended || !audioEl.paused) return;
       log("cyan", "audio", "paused");
       const st = usePlayerStore.getState().status;
       if (st === "playing") {
@@ -661,6 +670,8 @@ export class PlayerRuntime {
     onComplete?: () => void,
   ): void {
     this.cancelFade();
+    // A hidden WebView throttles timers. Never wait for fade ticks to unmute a new song.
+    if (Capacitor.isNativePlatform() && document.hidden) durationMs = 0;
     const startVolume = this.audio.volume;
     const diff = targetVolume - startVolume;
     if (Math.abs(diff) < 0.001 || durationMs <= 0) {
@@ -965,7 +976,7 @@ export class PlayerRuntime {
         void linerDb.putTrack(track);
         const blobUrl = URL.createObjectURL(cachedAudio.blob);
         this.attachSource(blobUrl, true, track.id);
-        this.audio.volume = 0;
+        this.audio.volume = Capacitor.isNativePlatform() && document.hidden ? usePlayerStore.getState().volume : 0;
         this.audio.load();
         this.applyPlaybackRateAndPitch();
 
@@ -1054,7 +1065,7 @@ export class PlayerRuntime {
       this.attachedFromLiner = Boolean(stream.fromLiner);
       this.releaseActiveStream = stream.release ?? null;
       this.watchFullSource(track.id, stream);
-      this.audio.volume = 0;
+      this.audio.volume = Capacitor.isNativePlatform() && document.hidden ? usePlayerStore.getState().volume : 0;
       this.audio.load();
       this.applyPlaybackRateAndPitch();
 
@@ -1222,7 +1233,7 @@ export class PlayerRuntime {
     }
 
     if (this.audio.paused) {
-      this.audio.volume = 0;
+      this.audio.volume = Capacitor.isNativePlatform() && document.hidden ? usePlayerStore.getState().volume : 0;
       const playPromise = this.audio.play();
       this.activePlayPromise = playPromise;
       playPromise

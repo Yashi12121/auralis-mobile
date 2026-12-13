@@ -1,3 +1,4 @@
+import { WaveSilk } from "@/mobile/WaveSilk";
 import { useState, useEffect } from "react";
 import { PlayFill } from "@mingcute/react";
 import PopularTracksSection from "./PopularTracksSection";
@@ -46,8 +47,8 @@ function AuralisFastHome() {
     <div className="relative h-full w-full overflow-y-auto overflow-x-hidden bg-transparent pt-[6px] pb-[16px]">
       <MyWaveBackdrop />
       <div className="relative z-1 w-full pb-[16px]">
-        {/* Mobile top header bar (PC-style brand + user profile pill) */}
-        <div className="md:hidden flex items-center justify-between px-[14px] pt-[6px] pb-[12px]">
+
+        <div className="md:hidden flex items-center justify-between px-[18px] pt-[8px] pb-[18px]">
           <div className="flex items-center gap-[9px]">
             <img
               src={logo}
@@ -57,25 +58,17 @@ function AuralisFastHome() {
               draggable={false}
               className="theme-logo h-[26px] w-[26px] object-contain select-none"
             />
-            <span className="font-montserrat text-[18px] font-[700] tracking-[-0.02em] text-text-primary">
+            <span className="text-[25px] font-[700] tracking-[-0.02em] text-text-primary">
               Auralis
             </span>
           </div>
 
           <div className="flex items-center gap-[8px]">
-            <button
-              type="button"
-              onClick={playWave}
-              className="inline-flex h-[32px] items-center gap-[6px] rounded-full border-0 bg-[var(--accent)] px-[12px] text-[12.5px] font-[600] text-white cursor-pointer active:scale-95 transition-transform"
-            >
-              <PlayFill size={14} />
-              <span>My Wave</span>
-            </button>
             {user && (
               <button
                 type="button"
                 onClick={() => requestOpenProfile(user.username || user.id)}
-                className="flex h-[32px] w-[32px] items-center justify-center overflow-hidden rounded-full border border-white/15 bg-fill p-0 cursor-pointer"
+                className="flex h-[44px] w-[44px] items-center justify-center overflow-hidden rounded-full border border-white/15 bg-fill p-0 cursor-pointer"
                 aria-label="Profile"
               >
                 {user.avatarUrl ? (
@@ -95,6 +88,16 @@ function AuralisFastHome() {
             )}
           </div>
         </div>
+
+        <button type="button" onClick={playWave} disabled={!data.allPlayableTracks.length}
+          className="wave-feature md:hidden" aria-label="Play My Wave">
+          <WaveSilk />
+          <span className="relative flex flex-col items-start gap-1">
+            <span className="text-[11px] font-semibold tracking-[.16em] text-[#e3e6ee]">SHUFFLE MIX</span>
+            <span className="text-[36px] leading-none font-bold tracking-[-.05em]">My Wave</span>
+          </span>
+          <span className="wave-play"><PlayFill size={25} /></span>
+        </button>
 
         {data.popularHits.length > 0 && (
           <PopularTracksSection

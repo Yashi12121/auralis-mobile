@@ -67,7 +67,7 @@ export function PlayerUiElements({
   const columnWidth = Math.round(BASE_COLUMN_WIDTH * scale);
   const columnStyle = scaled ? { width: columnWidth } : undefined;
   const columnClass = cn(
-    isMobile ? "w-[min(84vw,320px)] max-w-full" : "min-w-[240px]",
+    isMobile ? "mobile-player w-[min(86vw,380px)] max-w-full" : "min-w-[240px]",
     !isMobile &&
       !scaled &&
       (horizontal

@@ -30,7 +30,7 @@ function makeHitTrack(
 }
 
 // Verified official YouTube Music hit songs (zero AI slop, 544x544 official album art)
-const CURATED_HIT_TRACKS: Track[] = [
+export const CURATED_HIT_TRACKS: Track[] = [
   makeHitTrack(
     "p9OtySpRRL8",
     "Sweet Boy",

@@ -450,7 +450,7 @@ export default function SettingsModal() {
       open={open}
       onOpenChange={(next) => (!next ? handleClose() : undefined)}
       maxWidth={940}
-      className="p-0 h-[86dvh] md:h-[720px] !max-h-[90dvh] !flex-col md:!flex-row overflow-hidden !bg-bg-canvas !backdrop-blur-none !backdrop-saturate-100"
+      className="settings-sheet p-0 h-[90dvh] md:h-[720px] !max-h-[90dvh] !flex-col md:!flex-row overflow-hidden !bg-bg-canvas !backdrop-blur-none !backdrop-saturate-100"
     >
       <div className="hidden md:flex min-h-0 shrink-0">
         <SettingsSidebar
@@ -475,9 +475,9 @@ export default function SettingsModal() {
               key={id}
               type="button"
               onClick={() => selectTab(id)}
-              className={`flex shrink-0 items-center gap-[6px] rounded-full border-0 px-[12px] py-[7px] text-[12.5px] font-[500] cursor-pointer transition-colors ${
+              className={`flex shrink-0 items-center gap-[6px] rounded-full border-0 px-[12px] min-h-[44px] text-[13px] font-[500] cursor-pointer transition-colors ${
                 isActive
-                  ? "bg-text-primary text-bg-primary"
+                  ? "bg-btn-primary-bg text-btn-primary-text"
                   : "bg-fill text-text-secondary"
               }`}
             >
@@ -499,7 +499,7 @@ export default function SettingsModal() {
               type="button"
               aria-label={t("common.close") || "Close"}
               onClick={handleClose}
-              className="-mt-[2px] -mr-[6px] inline-flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded-control border-0 bg-transparent p-0 text-text-tertiary transition-colors hover:bg-fill hover:text-text-primary"
+              className="-mt-[2px] -mr-[6px] inline-flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-control border-0 bg-transparent p-0 text-text-tertiary transition-colors hover:bg-fill hover:text-text-primary"
             >
               <CloseLine size={17} />
             </button>

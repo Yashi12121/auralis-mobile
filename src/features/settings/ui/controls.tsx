@@ -79,7 +79,7 @@ export function SettingRow({ control, icon, ...text }: SettingRowProps) {
         </span>
       ) : null}
       <RowText {...text} />
-      {control ? <div className="shrink-0 max-w-full ml-auto">{control}</div> : null}
+      {control ? <div className="shrink-0 max-w-full ml-auto max-md:has-[[role=radiogroup]]:w-full">{control}</div> : null}
     </div>
   );
 }

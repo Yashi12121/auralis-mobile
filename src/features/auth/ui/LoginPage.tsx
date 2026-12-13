@@ -1,3 +1,4 @@
+import { WaveSilk } from "@/mobile/WaveSilk";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
@@ -270,20 +271,21 @@ export default function LoginPage() {
   return (
     <main
       className={cn(
-        "relative flex h-full w-full overflow-hidden bg-bg-canvas dark:bg-[#050506]",
+        "auth-screen relative flex h-full w-full overflow-hidden bg-bg-canvas dark:bg-[#050506]",
         isEdgeToEdge
           ? "rounded-none border-0"
           : "rounded-item border border-black/[0.06] dark:border-white/[0.06]",
       )}
     >
+      <div className="absolute inset-x-0 top-0 h-[38%] opacity-65 md:hidden"><WaveSilk /></div>
       <WindowControls variant="glass" isFullscreen />
 
       <section className="relative z-10 grid h-full w-full grid-cols-1 md:grid-cols-[1.05fr_1fr]">
         <LoginBrandPanel />
 
-        <div className="flex h-full w-full flex-col justify-between overflow-y-auto px-[28px] py-[28px]">
-          <div className="mx-auto my-auto flex w-full max-w-[360px] flex-col py-4">
-            <div className="mb-[18px] flex items-center gap-[10px] md:hidden">
+        <div className="flex min-h-0 min-w-0 h-full w-full flex-col justify-between overflow-y-auto px-[18px] py-[28px]">
+          <div className="auth-panel mx-auto my-auto flex w-full max-w-[390px] flex-col py-4">
+            <div className="mb-[26px] flex items-center gap-[10px] md:hidden">
               <img
                 src={logo}
                 alt="Auralis"
@@ -292,12 +294,12 @@ export default function LoginPage() {
                 draggable={false}
                 className="theme-logo h-[32px] w-[32px] object-contain select-none"
               />
-              <span className="font-montserrat text-[20px] font-[700] tracking-[-0.02em] text-text-primary">
+              <span className="text-[23px] font-[700] tracking-[-0.02em] text-text-primary">
                 Auralis
               </span>
             </div>
             <div className="mb-[20px]">
-              <h1 className="m-0 text-[24px] font-[650] leading-[1.15] tracking-[-0.03em] text-text-primary">
+              <h1 className="m-0 text-[clamp(24px,7vw,30px)] font-[680] leading-[1.15] tracking-[-0.03em] text-text-primary">
                 {heading}
               </h1>
               <p className="m-0 mt-[6px] text-[13px] leading-[1.45] text-text-tertiary">
@@ -318,7 +320,7 @@ export default function LoginPage() {
                     }}
                     className="mb-[10px] h-[40px] w-full text-[13px] font-[600]"
                   >
-                    Continue without account (Auralis Local)
+                    Continue without account
                   </Button>
                   <ProviderSignInButtons
                     disabled={submitting}

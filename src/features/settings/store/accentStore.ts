@@ -6,6 +6,7 @@ import { DARK_INK, deepTone } from "../lib/accentTone";
 export const ACCENT_COLORS = [
   "#FAFF6E",
   "#9FFF57",
+  "#dce0e6",
   "#DCF4CA",
   "#508BFF",
   "#FBCAFF",
@@ -16,7 +17,7 @@ export const ACCENT_COLORS = [
 
 export type AccentColor = (typeof ACCENT_COLORS)[number];
 
-export const DEFAULT_ACCENT: AccentColor = "#DCF4CA";
+export const DEFAULT_ACCENT: AccentColor = "#dce0e6";
 
 function isAccentColor(value: unknown): value is AccentColor {
   return (
@@ -28,7 +29,7 @@ function isAccentColor(value: unknown): value is AccentColor {
 export function accentTones(accent: AccentColor, dark: boolean) {
   if (dark) return { fill: accent, text: accent, ink: DARK_INK };
   if (accent === DEFAULT_ACCENT) {
-    return { fill: "#c4e8a8", text: "#86b864", ink: DARK_INK };
+    return { fill: "#dce0e6", text: "#414751", ink: DARK_INK };
   }
   const { color, ink } = deepTone(accent);
   return { fill: color, text: color, ink };

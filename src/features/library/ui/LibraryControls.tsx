@@ -43,10 +43,10 @@ export default function LibraryControls({
     artists: t("library.search_artists"),
   };
 
-  const iconButtonClass = `${HERO_BUTTON_CLASS} ${HERO_GLASS_BUTTON_CLASS} !w-[52px] !p-0 text-text-primary`;
+  const iconButtonClass = `${HERO_BUTTON_CLASS} ${HERO_GLASS_BUTTON_CLASS} !w-[44px] md:!w-[52px] !p-0 text-text-primary`;
 
   return (
-    <div className="flex flex-wrap items-center gap-[8px]">
+    <div className="library-actions flex flex-wrap items-center gap-[8px]">
       <div
         role="search"
         data-no-window-drag
@@ -57,7 +57,7 @@ export default function LibraryControls({
           type="text"
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
-          placeholder={placeholderByTab[activeTab]}
+          placeholder={t("common.search")}
           aria-label={placeholderByTab[activeTab]}
           spellCheck={false}
           autoComplete="off"
@@ -122,7 +122,7 @@ export default function LibraryControls({
           title={t("library.create_playlist")}
         >
           <AddLine size={16} />
-          <span>{t("library.create_playlist")}</span>
+          <span className="max-md:sr-only">{t("library.create_playlist")}</span>
         </Button>
       )}
     </div>

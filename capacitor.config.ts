@@ -4,7 +4,7 @@ const config: CapacitorConfig = {
   appId: "com.auralis.mobile",
   appName: "Auralis",
   webDir: "dist",
-  backgroundColor: "#0d0d10",
+  backgroundColor: "#070809",
   server: {
     androidScheme: "https",
     cleartext: true,
@@ -16,7 +16,7 @@ const config: CapacitorConfig = {
     StatusBar: {
       overlaysWebView: false,
       style: "DARK",
-      backgroundColor: "#0d0d10",
+      backgroundColor: "#070809",
     },
   },
   android: {

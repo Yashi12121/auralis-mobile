@@ -4,14 +4,14 @@ import { HERO_SUBTITLE_CLASS } from "./EntityHero";
 
 /** the big name of a banner page, the same as on an artist's page */
 export const BANNER_TITLE_CLASS =
-  "font-roboto-flex-heading m-0 text-[48px] leading-[1.05] tracking-[-0.03em] text-text-primary line-clamp-1";
+  "font-roboto-flex-heading m-0 text-[48px] leading-[1.05] tracking-[-0.03em] text-text-primary line-clamp-2 md:line-clamp-1";
 
 // the color stays solid behind the cover and name, then fades out into the page
 const BANNER_FADE =
   "linear-gradient(to bottom, black 0%, black 55%, transparent 100%)";
 
 const ARTWORK_CLASS =
-  "relative h-[140px] w-[140px] shrink-0 overflow-hidden rounded-[6px] bg-border-alpha-14";
+  "relative size-[min(44vw,190px)] md:size-[140px] shrink-0 overflow-hidden rounded-[20px] shadow-lg bg-border-alpha-14";
 
 /**
  * The cover's color across the banner, faded in once read. Dark theme: a deep fill darkening a
@@ -88,16 +88,16 @@ export function CoverBanner({
     >
       <BannerGradient colorSource={colorSource} />
 
-      <div className="relative flex min-w-0 flex-col p-[24px] pb-[20px]">
-        <div className="flex min-w-0 items-end gap-[20px]">
+      <div className="relative flex min-w-0 flex-col p-[18px] md:p-[24px] pb-[20px]">
+        <div className="flex min-w-0 max-md:flex-col max-md:items-center max-md:text-center md:items-end gap-[16px]">
           {artwork && <div className={ARTWORK_CLASS}>{artwork}</div>}
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 max-w-full flex-1 flex-col">
             <div className="min-w-0">{title}</div>
             {byline && <div className="mt-[6px] min-w-0">{byline}</div>}
             {(subtitle || meta) && (
               // the artist and the facts share one line: "Artist · 2026 · 7 tracks · 13 min";
               // a long name gives way, the facts stay whole
-              <div className="mt-[8px] flex min-w-0 items-center gap-x-[6px]">
+              <div className="mt-[8px] flex min-w-0 items-center max-md:flex-wrap max-md:justify-center gap-x-[6px]">
                 {subtitle && <div className="min-w-0 shrink">{subtitle}</div>}
                 {subtitle && meta && (
                   <span
@@ -114,9 +114,9 @@ export function CoverBanner({
         </div>
 
         {(actions || trailingActions) && (
-          <div className="mt-[16px] flex flex-wrap items-center justify-between gap-[12px]">
-            <div className="flex items-center gap-[8px]">{actions}</div>
-            <div className="flex items-center gap-[12px]">
+          <div className="mt-[16px] flex flex-wrap items-center justify-center md:justify-between gap-[12px]">
+            <div className="flex flex-wrap justify-center items-center gap-[8px]">{actions}</div>
+            <div className="flex max-w-full flex-wrap justify-center items-center gap-[12px]">
               {trailingActions}
             </div>
           </div>
@@ -147,12 +147,12 @@ export function CoverBannerSkeleton({
         placeholder={<div className="skeleton-shimmer absolute inset-0" />}
       />
 
-      <div className="relative flex flex-col p-[24px] pb-[20px]">
-        <div className="flex min-w-0 items-end gap-[20px]">
+      <div className="relative flex flex-col p-[18px] md:p-[24px] pb-[20px]">
+        <div className="flex min-w-0 max-md:flex-col max-md:items-center max-md:text-center md:items-end gap-[16px]">
           <div className={ARTWORK_CLASS}>
             {artwork ?? <div className="skeleton-shimmer h-full w-full" />}
           </div>
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 max-w-full flex-1 flex-col">
             {title ? (
               <h1 className={BANNER_TITLE_CLASS}>{title}</h1>
             ) : (

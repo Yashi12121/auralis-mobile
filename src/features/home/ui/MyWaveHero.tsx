@@ -266,8 +266,8 @@ function MyWaveHero() {
           className="m-0 flex flex-col items-start"
           style={waveTitleBaseStyle}
         >
-          <span className="text-[50px] text-text-primary">{line1}</span>
-          <span className="text-[80px]" style={{ color: BRAND_ACCENT }}>
+          <span className="text-[30px] md:text-[50px] text-text-primary">{line1}</span>
+          <span className="text-[38px] md:text-[80px]" style={{ color: BRAND_ACCENT }}>
             {line2}
           </span>
         </h1>
@@ -331,7 +331,7 @@ function MyWaveHero() {
         </div>
       </div>
 
-      <div className="absolute right-[24px] inset-y-0 aspect-[1.85/1] h-full max-w-[56%]">
+      <div className="absolute right-[12px] md:right-[24px] inset-y-0 max-md:max-w-[40%] max-md:h-[60%] aspect-[1.85/1] h-full max-w-[56%]">
         <button
           type="button"
           aria-label={

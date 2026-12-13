@@ -50,7 +50,7 @@ export function AccountSyncSection() {
   return (
     <SettingSection label="Google Cloud Sync (PC ↔ Mobile)">
       <div className="flex flex-col gap-[12px] px-[16px] py-[14px]">
-        <div className="flex flex-wrap items-center justify-between gap-[10px]">
+        <div className="flex flex-wrap max-md:flex-col max-md:items-stretch items-center justify-between gap-[10px]">
           <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
             <div className="flex items-center gap-[8px]">
               <span
@@ -64,7 +64,7 @@ export function AccountSyncSection() {
                   : "Sign in with Google to Sync"}
               </span>
             </div>
-            <span className="text-meta text-text-tertiary leading-[1.45]">
+            <span className="text-body text-text-tertiary leading-[1.45]">
               {googleConnected
                 ? `Auto-syncing Liked Songs, Playlists & History via ${user?.email || "Google Drive AppData"} across PC & Mobile.`
                 : "Sign out and sign in with Google once to automatically sync Liked Songs, Playlists & History across PC and Mobile."}
@@ -75,7 +75,7 @@ export function AccountSyncSection() {
             type="button"
             disabled={busy}
             onClick={() => void handleSync()}
-            className="inline-flex h-[36px] shrink-0 cursor-pointer items-center gap-[6px] rounded-[10px] bg-[var(--accent)] px-[14px] text-[13px] font-[600] text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+            className="inline-flex h-[36px] shrink-0 cursor-pointer items-center gap-[6px] rounded-[10px] justify-center bg-btn-primary-bg px-[14px] text-[13px] font-[600] text-btn-primary-text transition-opacity hover:opacity-90 disabled:opacity-60"
           >
             <Refresh2Line size={15} className={busy ? "animate-spin" : ""} />
             <span>{busy ? "Syncing..." : "Sync Now"}</span>

@@ -51,6 +51,7 @@
         <service
             android:name=".AudioForegroundService"
             android:exported="false"
+            android:stopWithTask="true"
             android:foregroundServiceType="mediaPlayback" />
 
         <provider

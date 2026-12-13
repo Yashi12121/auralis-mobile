@@ -71,13 +71,11 @@
   --accent-tertiary: #ff7d7d;
   --accent-warning: #d97706;
 
-  /* the logo's pistachio, deeper on light so fills stand out from the white surfaces;
-     brand-text is the deep shade for the logo, icons and text */
-  --accent-brand: #c4e8a8;
-  --accent-brand-text: #86b864;
+  --accent-brand: #dce0e6;
+  --accent-brand-text: #414751;
 
   --btn-primary-bg: var(--accent-brand);
-  --btn-primary-text: #10140d;
+  --btn-primary-text: #101114;
 
   /* design tokens, see docs/DESIGN.md */
   --fill-subtle: rgba(0, 0, 0, 0.03);
@@ -121,11 +119,11 @@
   --accent-warning: #d97706;
 
   /* the logo's pistachio, deeper on light (see :root) */
-  --accent-brand: #c4e8a8;
-  --accent-brand-text: #86b864;
+  --accent-brand: #dce0e6;
+  --accent-brand-text: #414751;
 
   --btn-primary-bg: var(--accent-brand);
-  --btn-primary-text: #10140d;
+  --btn-primary-text: #101114;
 
   /* design tokens, see docs/DESIGN.md */
   --fill-subtle: rgba(0, 0, 0, 0.03);
@@ -137,19 +135,19 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not(.light) {
-    --bg-canvas: #000000;
-    --bg-surface: #0a0a0a;
-    --bg-primary: #0a0a0a;
-    --bg-elevated: #141414;
-    --bg-panel: #1a1a1a;
+    --bg-canvas: #070809;
+    --bg-surface: #121315;
+    --bg-primary: #090a0b;
+    --bg-elevated: #17181a;
+    --bg-panel: #222326;
     --bg-overlay: rgba(10, 10, 10, 0.96);
     --bg-toolbox: rgba(255, 255, 255, 0.04);
     --bg-toolbox-active: rgba(255, 255, 255, 0.09);
     --bg-glass: rgba(70, 70, 70, 0.2);
     --border-toolbox-divider: rgba(255, 255, 255, 0.1);
 
-    --border-primary: #1a1a1a;
-    --border-secondary: #1d1f23;
+    --border-primary: #303236;
+    --border-secondary: #414348;
     --border-tertiary: #1e2024;
     --border-white-alpha-14: rgba(
       255,
@@ -161,24 +159,24 @@
 
     --text-primary: #ffffff;
     --text-secondary: rgba(255, 255, 255, 0.7);
-    --text-tertiary: rgba(255, 255, 255, 0.45);
+    --text-tertiary: #a7abb2;
 
     --accent-primary: #ff4d4d;
     --accent-secondary: #ff8a8a;
     --accent-tertiary: #ff9b9b;
     --accent-warning: #ffde9e;
 
-    --accent-brand: #dcf4ca;
-    --accent-brand-text: #dcf4ca;
+    --accent-brand: #dce0e6;
+    --accent-brand-text: #dce0e6;
 
     --btn-primary-bg: var(--accent-brand);
-    --btn-primary-text: #10140d;
+    --btn-primary-text: #101114;
 
     --fill-subtle: rgba(255, 255, 255, 0.04);
     --fill: rgba(255, 255, 255, 0.07);
     --fill-hover: rgba(255, 255, 255, 0.1);
     --fill-strong: rgba(255, 255, 255, 0.14);
-    --surface-glass: rgba(22, 22, 24, 0.9);
+    --surface-glass: rgb(29 30 33 / 92%);
   }
 }
 
@@ -186,43 +184,43 @@
 :root.dark,
 [data-theme="dark"],
 .dark {
-  --bg-canvas: #000000;
-  --bg-surface: #0a0a0a;
-  --bg-primary: #0a0a0a;
-  --bg-elevated: #141414;
-  --bg-panel: #1a1a1a;
+  --bg-canvas: #070809;
+  --bg-surface: #121315;
+  --bg-primary: #090a0b;
+  --bg-elevated: #17181a;
+  --bg-panel: #222326;
   --bg-overlay: rgba(10, 10, 10, 0.96);
   --bg-toolbox: rgba(255, 255, 255, 0.04);
   --bg-toolbox-active: rgba(255, 255, 255, 0.09);
   --bg-glass: rgba(70, 70, 70, 0.2);
   --border-toolbox-divider: rgba(255, 255, 255, 0.1);
 
-  --border-primary: #1a1a1a;
-  --border-secondary: #1d1f23;
+  --border-primary: #303236;
+  --border-secondary: #414348;
   --border-tertiary: #1e2024;
   --border-white-alpha-14: rgba(255, 255, 255, 0.08);
   --border-white-alpha-33: rgba(255, 255, 255, 0.2);
 
   --text-primary: #ffffff;
   --text-secondary: rgba(255, 255, 255, 0.7);
-  --text-tertiary: rgba(255, 255, 255, 0.45);
+  --text-tertiary: #a7abb2;
 
   --accent-primary: #ff4d4d;
   --accent-secondary: #ff8a8a;
   --accent-tertiary: #ff9b9b;
   --accent-warning: #ffde9e;
 
-  --accent-brand: #dcf4ca;
-  --accent-brand-text: #dcf4ca;
+  --accent-brand: #dce0e6;
+  --accent-brand-text: #dce0e6;
 
   --btn-primary-bg: var(--accent-brand);
-  --btn-primary-text: #10140d;
+  --btn-primary-text: #101114;
 
   --fill-subtle: rgba(255, 255, 255, 0.04);
   --fill: rgba(255, 255, 255, 0.07);
   --fill-hover: rgba(255, 255, 255, 0.1);
   --fill-strong: rgba(255, 255, 255, 0.14);
-  --surface-glass: rgba(22, 22, 24, 0.9);
+  --surface-glass: rgb(29 30 33 / 92%);
 }
 
 @theme inline {
@@ -272,9 +270,9 @@
   --radius-lg: var(--radius-lg);
   --radius-2xl: var(--radius-2xl);
   --radius-3xl: var(--radius-3xl);
-  --radius-control: 8px;
-  --radius-item: 12px;
-  --radius-panel: 20px;
+  --radius-control: 13px;
+  --radius-item: 16px;
+  --radius-panel: 26px;
 
   --text-caption: 12px;
   --text-body: 13px;

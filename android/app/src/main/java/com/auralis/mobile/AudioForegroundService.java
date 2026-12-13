@@ -13,78 +13,134 @@ import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
 
-import androidx.core.app.NotificationCompat;
+import android.media.MediaMetadata;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import androidx.core.content.ContextCompat;
 
 public class AudioForegroundService extends Service {
-    public static final String ACTION_START = "com.auralis.mobile.action.START_AUDIO";
-    public static final String ACTION_STOP = "com.auralis.mobile.action.STOP_AUDIO";
-    public static final String EXTRA_TITLE = "title";
-    public static final String EXTRA_ARTIST = "artist";
-
+    static final String CONTROL = "com.auralis.mobile.MEDIA_CONTROL";
     private static final String CHANNEL_ID = "auralis_media_playback";
     private static final int NOTIFICATION_ID = 1001;
-
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable expire = this::stopSelf;
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
+    private MediaSession session;
+    private boolean paused;
 
-    @Override
-    public void onCreate() {
-        super.onCreate();
-        createNotificationChannel();
+    // Service and plugin share the main looper. Coalesce changes while Android
+    // starts the service, and never restart it just to change track metadata.
+    private static AudioForegroundService running;
+    private static boolean starting;
+    private static String status = "idle", title = "", artist = "";
+
+    static void sync(Context context, String state, String name, String by) {
+        status = state;
+        title = name;
+        artist = by;
+        if (running != null) {
+            running.refresh();
+        } else if (!starting && ("playing".equals(state) || "loading".equals(state))) {
+            ContextCompat.startForegroundService(context, new Intent(context, AudioForegroundService.class));
+            starting = true;
+        }
     }
 
-    @Override
-    public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent == null) {
-            return START_NOT_STICKY;
-        }
-        String action = intent.getAction();
-        if (ACTION_STOP.equals(action)) {
-            releaseLocks();
-            stopForeground(STOP_FOREGROUND_REMOVE);
-            stopSelf();
-            return START_NOT_STICKY;
-        }
+    private void control(String command) {
+        sendBroadcast(new Intent(CONTROL).setPackage(getPackageName()).putExtra("command", command));
+    }
 
-        String title = intent.getStringExtra(EXTRA_TITLE);
-        String artist = intent.getStringExtra(EXTRA_ARTIST);
-        if (title == null || title.isEmpty()) title = "Auralis";
-        if (artist == null) artist = "";
+    @Override public void onCreate() {
+        super.onCreate();
+        createNotificationChannel();
+        session = new MediaSession(this, "Auralis");
+        session.setCallback(new MediaSession.Callback() {
+            @Override public void onPlay() { control("play"); }
+            @Override public void onPause() { control("pause"); }
+            @Override public void onSkipToNext() { control("next"); }
+            @Override public void onSkipToPrevious() { control("previous"); }
+        });
+    }
 
-        acquireLocks();
-        Notification notification = buildNotification(title, artist);
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        starting = false;
+        running = this;
+        if (intent != null && intent.getAction() != null) {
+            control(intent.getAction());
+        }
+        refresh();
+        return START_NOT_STICKY;
+    }
+
+    private void refresh() {
+        handler.removeCallbacks(expire);
+        paused = "paused".equals(status);
+        boolean loading = "loading".equals(status);
+        boolean active = loading || "playing".equals(status);
+        session.setMetadata(new MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, artist).build());
+        int state = paused ? PlaybackState.STATE_PAUSED :
+            loading ? PlaybackState.STATE_BUFFERING : PlaybackState.STATE_PLAYING;
+        session.setPlaybackState(new PlaybackState.Builder()
+            .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE |
+                PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SKIP_TO_NEXT |
+                PlaybackState.ACTION_SKIP_TO_PREVIOUS)
+            .setState(state, PlaybackState.PLAYBACK_POSITION_UNKNOWN, paused ? 0f : 1f).build());
         try {
+            Notification notification = buildNotification();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(
-                    NOTIFICATION_ID,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-                );
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
             } else {
                 startForeground(NOTIFICATION_ID, notification);
             }
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (RuntimeException error) {
+            Log.e("Auralis", "Cannot start media notification", error);
+            stopSelf();
+            return;
         }
-        return START_STICKY;
+        session.setActive(active || paused);
+        if (active) {
+            acquireLocks();
+            if (loading) handler.postDelayed(expire, 120_000L);
+        } else {
+            releaseLocks();
+            // Keep the transport available for a short pause or a track handoff.
+            handler.postDelayed(expire, paused ? 300_000L : 2_000L);
+        }
     }
 
-    private Notification buildNotification(String title, String artist) {
-        Intent openIntent = new Intent(this, MainActivity.class);
-        openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-        PendingIntent pendingIntent = PendingIntent.getActivity(this, 0, openIntent, piFlags);
+    private Notification.Action action(int icon, String name, String command) {
+        Intent intent = new Intent(this, AudioForegroundService.class).setAction(command);
+        PendingIntent tap = PendingIntent.getService(this, 0, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Action.Builder(icon, name, tap).build();
+    }
 
-        return new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(title)
-            .setContentText(artist.isEmpty() ? "Playing in Auralis" : artist)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setOngoing(true)
-            .setSilent(true)
-            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setContentIntent(pendingIntent)
+    private Notification buildNotification() {
+        Intent open = new Intent(this, MainActivity.class)
+            .setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? new Notification.Builder(this, CHANNEL_ID) : new Notification.Builder(this);
+        return builder.setContentTitle(title)
+            .setContentText(artist)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setOngoing(!paused)
+            .setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_TRANSPORT)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setContentIntent(PendingIntent.getActivity(this, 0, open,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
+            .addAction(action(android.R.drawable.ic_media_previous, "Previous", "previous"))
+            .addAction(paused ? action(android.R.drawable.ic_media_play, "Play", "play")
+                              : action(android.R.drawable.ic_media_pause, "Pause", "pause"))
+            .addAction(action(android.R.drawable.ic_media_next, "Next", "next"))
+            .setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken())
+                .setShowActionsInCompactView(0, 1, 2))
             .build();
     }
 
@@ -113,7 +169,7 @@ public class AudioForegroundService extends Service {
                     wakeLock.setReferenceCounted(false);
                 }
             }
-            if (wakeLock != null && !wakeLock.isHeld()) {
+            if (wakeLock != null) {
                 wakeLock.acquire(4 * 60 * 60 * 1000L);
             }
         } catch (Exception ignored) {
@@ -150,6 +206,10 @@ public class AudioForegroundService extends Service {
 
     @Override
     public void onDestroy() {
+        handler.removeCallbacks(expire);
+        running = null;
+        starting = false;
+        session.release();
         releaseLocks();
         super.onDestroy();
     }

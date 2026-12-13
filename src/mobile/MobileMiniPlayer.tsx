@@ -22,18 +22,19 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
       : 0;
 
   return (
-    <div className="md:hidden shrink-0 px-[8px] pt-[2px] pb-[4px] z-[55]">
+    <div className="md:hidden shrink-0 px-[12px] pt-[2px] pb-[4px] z-[55]">
       <div
         role="button"
         tabIndex={0}
         onClick={onFullscreenOpen}
         onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             onFullscreenOpen();
           }
         }}
-        className="relative flex h-[58px] w-full items-center gap-[10px] overflow-hidden rounded-[14px] bg-bg-panel/95 backdrop-blur-md border border-black/[0.06] dark:border-white/[0.08] px-[10px] cursor-pointer select-none active:scale-[0.99] transition-transform"
+        className="glass-mini relative flex h-[64px] w-full items-center gap-[12px] overflow-hidden px-[10px] cursor-pointer select-none active:scale-[0.99] transition-transform"
       >
         <div className="h-[42px] w-[42px] shrink-0 overflow-hidden rounded-[9px] bg-fill">
           {currentTrack.coverUrl ? (
@@ -63,7 +64,7 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
             type="button"
             aria-label={isPlaying ? "Pause" : "Play"}
             onClick={() => playerEngine.togglePlayPause()}
-            className="flex h-[38px] w-[38px] items-center justify-center rounded-full border-0 bg-transparent text-text-primary active:scale-90 transition-transform cursor-pointer"
+            className="flex h-[44px] w-[44px] items-center justify-center rounded-full border-0 bg-transparent text-text-primary active:scale-90 transition-transform cursor-pointer"
           >
             {isPlaying ? <PauseFill size={22} /> : <PlayFill size={22} />}
           </button>
@@ -74,7 +75,7 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
             onClick={() =>
               playerEngine.dispatch({ type: "SKIP_NEXT", isAutoEnd: false })
             }
-            className="flex h-[36px] w-[36px] items-center justify-center rounded-full border-0 bg-transparent text-text-secondary active:scale-90 transition-transform cursor-pointer"
+            className="flex h-[44px] w-[44px] items-center justify-center rounded-full border-0 bg-transparent text-text-secondary active:scale-90 transition-transform cursor-pointer"
           >
             <SkipNext size={20} weight="Bold" />
           </button>
@@ -82,7 +83,7 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
 
         <div className="pointer-events-none absolute right-[10px] bottom-0 left-[10px] h-[2px] overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.12]">
           <div
-            className="h-full rounded-full bg-text-primary transition-[width] duration-200"
+            className="h-full rounded-full bg-accent-brand transition-[width] duration-200"
             style={{ width: `${progressPct}%` }}
           />
         </div>

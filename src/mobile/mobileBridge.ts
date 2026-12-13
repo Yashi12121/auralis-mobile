@@ -161,9 +161,9 @@ function installEdgeFetchPatch(): void {
 function setupCapacitorChrome(): void {
   if (!Capacitor.isNativePlatform()) return;
 
-  void StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
+  void StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
   void StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
-  void StatusBar.setBackgroundColor({ color: "#00000000" }).catch(() => {});
+  void StatusBar.setBackgroundColor({ color: "#070809" }).catch(() => {});
 
   void CapApp.addListener("backButton", ({ canGoBack }) => {
     if (canGoBack || window.history.length > 1) {

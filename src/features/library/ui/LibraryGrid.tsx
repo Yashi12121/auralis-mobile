@@ -91,7 +91,7 @@ export function LibraryGridSkeleton({
     );
   }
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(165px,1fr))] gap-[24px] pb-[24px]">
+    <div className="grid grid-cols-2 gap-x-4 gap-y-5 min-[540px]:grid-cols-[repeat(auto-fill,minmax(165px,1fr))] md:gap-[24px] pb-[24px]">
       {Array.from({ length: count }, (_, index) => (
         <LoadingSkeletonGrid key={index} />
       ))}
@@ -508,7 +508,7 @@ export default function LibraryGrid({
   }
 
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(165px,1fr))] gap-[24px] pb-[24px]">
+    <div className="grid grid-cols-2 gap-x-4 gap-y-5 min-[540px]:grid-cols-[repeat(auto-fill,minmax(165px,1fr))] md:gap-[24px] pb-[24px]">
       {prepends.map((node, index) => (
         <div
           key={`prepend-${index}`}

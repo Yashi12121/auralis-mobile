@@ -78,23 +78,24 @@ export const MobileBottomNav = memo(function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile Navigation"
-      className="md:hidden shrink-0 px-[8px] pb-[6px] pt-[2px] z-[55]"
+      className="md:hidden shrink-0 px-[12px] pb-[10px] pt-[5px] z-[55]"
     >
-      <div className="grid grid-cols-4 h-[56px] w-full items-center rounded-[16px] bg-bg-panel/95 backdrop-blur-2xl border border-black/[0.06] dark:border-white/[0.08] px-[4px]">
+      <div className="glass-dock grid grid-cols-4 h-[66px] w-full items-center px-[6px]">
         {items.map(({ id, label, active, Icon, onClick }) => (
           <button
             key={id}
+            aria-current={active ? "page" : undefined}
             type="button"
             onClick={onClick}
             className={cn(
-              "flex flex-col items-center justify-center gap-[3px] h-[46px] rounded-[12px] border-0 bg-transparent cursor-pointer select-none transition-colors active:scale-95",
+              "flex flex-col items-center justify-center gap-[3px] min-w-0 h-[52px] rounded-full border-0 bg-transparent cursor-pointer select-none transition-colors active:scale-95",
               active
-                ? "text-text-primary bg-black/[0.06] dark:bg-white/[0.09]"
+                ? "text-accent-brand-text bg-fill-strong"
                 : "text-text-tertiary",
             )}
           >
-            <Icon size={20} />
-            <span className="text-[10.5px] font-[500] leading-none truncate max-w-[72px]">
+            <Icon size={22} />
+            <span className="text-[11px] font-[550] leading-tight truncate max-w-full">
               {label}
             </span>
           </button>

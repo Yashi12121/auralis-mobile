@@ -1,3 +1,4 @@
+import { CURATED_HIT_TRACKS } from "@/mobile/useAuralisFastFeed";
 import {
   memo,
   useCallback,
@@ -841,11 +842,11 @@ export default function AppFrame({ children }: AppFrameProps) {
 
         <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full relative gap-1 overflow-hidden">
           {!isFullscreenPlayer && pathname !== "/" && pathname !== "/library" && (
-            <div className="md:hidden shrink-0 flex items-center h-[46px] px-[12px] pt-[4px] z-[45] bg-bg-primary">
+            <div className="md:hidden shrink-0 flex items-center h-[50px] px-[12px] pt-[4px] z-[45] bg-bg-primary">
               <button
                 type="button"
                 onClick={() => navigate(-1)}
-                className="inline-flex items-center gap-[6px] h-[34px] px-[12px] rounded-full border-0 bg-fill text-[13px] font-[500] text-text-primary cursor-pointer active:scale-95 transition-transform"
+                className="inline-flex items-center gap-[6px] h-[44px] px-[12px] rounded-full border-0 bg-fill text-[13px] font-[500] text-text-primary cursor-pointer active:scale-95 transition-transform"
               >
                 <ArrowLeftLine size={16} />
                 <span>Back</span>
@@ -1006,7 +1007,7 @@ export default function AppFrame({ children }: AppFrameProps) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute inset-0 z-[50] bg-black/20 pointer-events-none rounded-[inherit]"
+            className="search-dim absolute inset-0 z-[50] bg-black/20 pointer-events-none rounded-[inherit]"
           />
         )}
       </AnimatePresence>
@@ -1022,7 +1023,7 @@ export default function AppFrame({ children }: AppFrameProps) {
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             className="absolute left-[10px] right-[10px] top-[8px] md:left-[58px] md:right-[6px] md:top-[6px] z-[60] flex flex-col items-center pointer-events-none pt-[8px] md:pt-[54px]"
           >
-            <div className="w-full md:w-[min(660px,calc(100vw-72px))] h-[50px] md:h-[54px] rounded-control pointer-events-auto flex items-center px-[14px] md:px-[18px] gap-[12px] md:gap-[14px] bg-bg-panel border border-border-primary/50">
+            <div className="glass-search w-full md:w-[min(660px,calc(100vw-72px))] h-[50px] md:h-[54px] rounded-control pointer-events-auto flex items-center px-[14px] md:px-[18px] gap-[12px] md:gap-[14px] bg-bg-panel border border-border-primary/50">
               <span className="shrink-0 flex items-center justify-center text-text-tertiary">
                 <AnimatePresence mode="wait" initial={false}>
                   {searchLoading ? (
@@ -1071,24 +1072,23 @@ export default function AppFrame({ children }: AppFrameProps) {
               />
 
               <AnimatePresence>
-                {searchQuery.length > 0 && (
-                  <motion.button
+                <motion.button
                     key="clear-btn"
                     initial={{ opacity: 0, scale: 0.85 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.85 }}
                     transition={{ duration: 0.12 }}
                     type="button"
-                    aria-label="Clear search"
+                    aria-label={searchQuery ? "Clear search" : "Close search"}
                     onClick={() => {
+                      if (!searchQuery) return closeSearch();
                       setSearchQuery("");
                       searchInputRef.current?.focus();
                     }}
-                    className="shrink-0 text-text-tertiary hover:text-text-primary transition-colors border-none bg-transparent p-0 flex items-center justify-center cursor-pointer"
+                    className="size-11 -mr-3 shrink-0 text-text-tertiary hover:text-text-primary transition-colors border-none bg-transparent p-0 flex items-center justify-center cursor-pointer"
                   >
-                    <CloseCircleFill size={18} />
+                    <CloseCircleFill size={20} />
                   </motion.button>
-                )}
               </AnimatePresence>
             </div>
 
@@ -1100,7 +1100,7 @@ export default function AppFrame({ children }: AppFrameProps) {
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.99 }}
                   transition={{ duration: 0.1, ease: [0.16, 1, 0.3, 1] }}
-                  className="w-full md:w-[min(660px,calc(100vw-72px))] mt-[8px] max-h-[65dvh] md:max-h-[500px] h-[65dvh] md:h-[500px] rounded-control pointer-events-auto flex flex-col overflow-hidden bg-bg-panel border border-border-primary/50"
+                  className="glass-search w-full md:w-[min(660px,calc(100vw-72px))] mt-[8px] max-h-[65dvh] md:max-h-[500px] h-[65dvh] md:h-[500px] rounded-control pointer-events-auto flex flex-col overflow-hidden bg-bg-panel border border-border-primary/50"
                 >
                   <div className="flex gap-[6px] px-[14px] pt-[12px] pb-[6px] shrink-0 overflow-x-auto">
                     {filterKeys.map((key) => {
@@ -1204,7 +1204,7 @@ export default function AppFrame({ children }: AppFrameProps) {
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.99 }}
                   transition={{ duration: 0.1, ease: [0.16, 1, 0.3, 1] }}
-                  className="w-full md:w-[min(660px,calc(100vw-72px))] mt-[8px] max-h-[65dvh] md:max-h-[480px] h-auto rounded-control pointer-events-auto flex flex-col overflow-hidden bg-bg-panel border border-border-primary/50"
+                  className="glass-search w-full md:w-[min(660px,calc(100vw-72px))] mt-[8px] max-h-[65dvh] md:max-h-[480px] h-auto rounded-control pointer-events-auto flex flex-col overflow-hidden bg-bg-panel border border-border-primary/50"
                 >
                   <SearchHistoryList
                     onSelectQuery={handleSelectHistoryQuery}
@@ -1218,7 +1218,22 @@ export default function AppFrame({ children }: AppFrameProps) {
                     }}
                   />
                 </motion.div>
-              ) : null}
+              ) : (
+                <div className="glass-search pointer-events-auto mt-2 w-full p-4 md:hidden max-h-[55dvh] overflow-y-auto">
+                  <h2 className="text-text-primary text-heading font-semibold mb-2">Popular Hits</h2>
+                  {CURATED_HIT_TRACKS.slice(0, 5).map(track => (
+                    <button key={track.id} type="button"
+                      onClick={() => handleSelectHistoryQuery(track.title)}
+                      className="flex w-full items-center gap-3 py-2 text-left active:opacity-70">
+                      <img src={track.coverUrl} alt="" className="size-11 shrink-0 rounded-xl object-cover" />
+                      <span className="min-w-0">
+                        <span className="block truncate text-label text-text-primary font-medium">{track.title}</span>
+                        <span className="block truncate text-body text-text-tertiary">{track.artists}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </AnimatePresence>
           </motion.div>
         )}

@@ -54,7 +54,7 @@ export function HeroMeta({ items }: HeroMetaProps) {
 }
 
 export const HERO_BUTTON_CLASS =
-  "!h-[36px] md:!h-[32px] !rounded-[10px] md:!rounded-[9px] !border-0 !text-label flex items-center justify-center gap-[7px] shrink-0";
+  "!h-[44px] md:!h-[32px] !rounded-[16px] md:!rounded-[9px] !border-0 !text-label flex items-center justify-center gap-[7px] shrink-0";
 
 export const HERO_GLASS_BUTTON_CLASS =
   "!border-transparent !bg-black/[0.05] dark:!bg-white/[0.1] hover:!bg-black/[0.09] dark:hover:!bg-white/[0.16]";
@@ -89,7 +89,7 @@ export function EntityHero({
     >
       <div
         className={cn(
-          "relative flex h-[156px] w-[156px] md:h-[140px] md:w-[140px] shrink-0 items-center justify-center overflow-hidden rounded-[14px] md:rounded-[10px]",
+          "relative flex h-[156px] w-[156px] md:h-[140px] md:w-[140px] shrink-0 items-center justify-center overflow-hidden rounded-[22px] md:rounded-[14px]",
           coverClassName || "bg-border-alpha-14",
         )}
       >

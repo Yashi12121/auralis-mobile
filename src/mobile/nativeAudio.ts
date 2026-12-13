@@ -1,7 +1,12 @@
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import type { ResolvedAudioStream } from "@/shared/youtube/innertube/innertubeAudioFormats";
 
+import type { PlayerStatus } from "@/features/player/store/playerStore";
+
+type Control = "play" | "pause" | "previous" | "next";
+
 interface LocalAudioProxyPlugin {
+  addListener(event: "mediaControl", callback: (data: { command: Control }) => void): Promise<PluginListenerHandle>;
   resolveAudio(options: { videoId: string }): Promise<{
     url: string;
     mimeType: string;
@@ -17,7 +22,7 @@ interface LocalAudioProxyPlugin {
     mimeType?: string;
   }): Promise<{ url: string }>;
   setPlaybackState(options: {
-    playing: boolean;
+    status: PlayerStatus;
     title?: string;
     artist?: string;
   }): Promise<void>;
@@ -66,12 +71,18 @@ export async function proxyNativeAudioUrl(
 }
 
 export function syncNativePlaybackService(
-  playing: boolean,
+  status: PlayerStatus,
   title?: string,
   artist?: string,
 ): void {
   if (!Capacitor.isNativePlatform()) return;
-  void NativeAudioProxy.setPlaybackState({ playing, title, artist }).catch(
-    () => {},
+  void NativeAudioProxy.setPlaybackState({ status, title, artist }).catch(
+    error => console.warn("Playback service unavailable", error),
   );
+}
+
+export function listenForMediaControls(callback: (command: Control) => void) {
+  if (Capacitor.getPlatform() !== "android") return;
+  void NativeAudioProxy.addListener("mediaControl", ({ command }) => callback(command))
+    .catch(error => console.warn("Media controls unavailable", error));
 }

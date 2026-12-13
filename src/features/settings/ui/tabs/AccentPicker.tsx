@@ -60,7 +60,7 @@ export function AccentPicker({
     <div
       role="radiogroup"
       aria-label={label}
-      className="relative flex items-center"
+      className="relative flex items-center max-md:flex-wrap max-md:justify-center"
       style={{ gap: GAP }}
     >
       <svg
@@ -68,7 +68,7 @@ export function AccentPicker({
         width={WIDTH}
         height={HEIGHT}
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        className="pointer-events-none absolute block max-w-none"
+        className="pointer-events-none absolute hidden md:block max-w-none"
         style={{ left: -RING_PAD, top: -RING_PAD }}
       >
         {ACCENT_COLORS.map((color, i) => (
@@ -107,7 +107,9 @@ export function AccentPicker({
           onClick={() => pick(color)}
           className="relative shrink-0 cursor-pointer rounded-full border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-text-primary/40"
           style={{ width: SIZE, height: SIZE }}
-        />
+        >
+          <span className="absolute inset-0 rounded-full md:hidden" style={{ backgroundColor: accentTones(color, dark).fill, outline: color === shown ? "2px solid var(--text-primary)" : undefined, outlineOffset: 2 }} />
+        </button>
       ))}
     </div>
   );

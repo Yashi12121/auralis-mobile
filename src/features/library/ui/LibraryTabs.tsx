@@ -21,7 +21,7 @@ export default function LibraryTabs({ activeTab, onChange }: LibraryTabsProps) {
   };
 
   return (
-    <div className="flex items-center gap-[8px]" role="tablist">
+    <div className="library-tabs flex items-center gap-[8px]" role="tablist">
       {tabs.map((tab) => {
         const isActive = tab === activeTab;
         return (

@@ -3,6 +3,9 @@ package com.auralis.mobile;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
+import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -147,6 +150,8 @@ public class LocalAudioProxyPlugin extends Plugin {
 
     @Override
     public void load() {
+        ContextCompat.registerReceiver(getContext(), controls,
+            new IntentFilter(AudioForegroundService.CONTROL), ContextCompat.RECEIVER_NOT_EXPORTED);
         startProxyServer();
         cleanupOldCacheFiles();
     }
@@ -592,34 +597,34 @@ public class LocalAudioProxyPlugin extends Plugin {
         return null;
     }
 
+    private final BroadcastReceiver controls = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            JSObject data = new JSObject();
+            data.put("command", intent.getStringExtra("command"));
+            notifyListeners("mediaControl", data);
+        }
+    };
+
+    @Override protected void handleOnDestroy() {
+        getContext().unregisterReceiver(controls);
+        getContext().stopService(new Intent(getContext(), AudioForegroundService.class));
+        super.handleOnDestroy();
+    }
+
     @PluginMethod
     public void setPlaybackState(PluginCall call) {
-        boolean playing = call.getBoolean("playing", false);
+        Context context = getContext().getApplicationContext();
+        String status = call.getString("status", "idle");
         String title = call.getString("title", "Auralis");
         String artist = call.getString("artist", "");
-        Context ctx = getContext();
-        if (ctx == null) {
-            call.resolve();
-            return;
-        }
-        try {
-            Intent intent = new Intent(ctx, AudioForegroundService.class);
-            if (playing) {
-                intent.setAction(AudioForegroundService.ACTION_START);
-                intent.putExtra(AudioForegroundService.EXTRA_TITLE, title);
-                intent.putExtra(AudioForegroundService.EXTRA_ARTIST, artist);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    ctx.startForegroundService(intent);
-                } else {
-                    ctx.startService(intent);
-                }
-            } else {
-                intent.setAction(AudioForegroundService.ACTION_STOP);
-                ctx.startService(intent);
+        getActivity().runOnUiThread(() -> {
+            try {
+                AudioForegroundService.sync(context, status, title, artist);
+                call.resolve();
+            } catch (RuntimeException error) {
+                call.reject("Playback service unavailable", error);
             }
-        } catch (Exception ignored) {
-        }
-        call.resolve();
+        });
     }
 
     @PluginMethod

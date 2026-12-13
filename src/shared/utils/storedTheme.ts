@@ -6,7 +6,7 @@ export function applyStoredTheme(): void {
   const theme =
     stored === "light" || stored === "dark"
       ? stored
-      : window.matchMedia?.("(prefers-color-scheme: dark)")?.matches
+      : stored !== "system" || window.matchMedia?.("(prefers-color-scheme: dark)")?.matches
         ? "dark"
         : "light";
   const root = document.documentElement;

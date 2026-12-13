@@ -403,8 +403,7 @@ function OnlineLibraryPage() {
         className="h-full w-full overflow-y-auto bg-transparent pb-(--page-inset-bottom)"
       >
         <header className={`relative z-20 ${PAGE_HEADER_CLASS}`}>
-          {/* no visible title: the tabs open the page; screen readers still get its name */}
-          <h1 className="sr-only">{t("library.title")}</h1>
+          <h1 className="mb-4 text-[32px] leading-tight tracking-tight font-bold text-text-primary md:sr-only">{t("library.title")}</h1>
 
           <div className="flex flex-wrap items-center justify-between gap-[12px]">
             <LibraryTabs activeTab={activeTab} onChange={setActiveTab} />

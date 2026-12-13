@@ -96,7 +96,7 @@ export function FullscreenPlayer({
       data-theme="dark"
       className="dark relative h-full w-full overflow-hidden bg-black text-white"
     >
-      <div className="absolute inset-0 overflow-hidden">
+      <div className="absolute inset-0 overflow-hidden grayscale">
         <div
           aria-hidden="true"
           className="absolute inset-0"
@@ -124,7 +124,7 @@ export function FullscreenPlayer({
         ) : null}
       </div>
 
-      <div className="absolute inset-0 z-[1] bg-black/40" />
+      <div className="absolute inset-0 z-[1] bg-gradient-to-b from-[#222427]/40 via-[#101113]/50 to-[#070809]/95" />
 
       <FullscreenFrameGlass />
 
@@ -214,7 +214,7 @@ export function FullscreenPlayer({
           type="button"
           aria-label={t("player.close_fullscreen")}
           onClick={onClose}
-          className="inline-flex h-[36px] w-[36px] cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/35 backdrop-blur-xl text-white active:scale-95 transition-transform"
+          className="inline-flex h-[44px] w-[44px] cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/35 backdrop-blur-xl text-white active:scale-95 transition-transform"
         >
           <DownLine size={18} />
         </button>
@@ -227,7 +227,7 @@ export function FullscreenPlayer({
               className={cn(
                 "rounded-full border-0 px-[14px] py-[5px] text-[12px] font-[600] cursor-pointer transition-colors",
                 mobileTab === "player"
-                  ? "bg-white text-black"
+                  ? "bg-accent-brand text-btn-primary-text"
                   : "bg-transparent text-white/75",
               )}
             >
@@ -239,7 +239,7 @@ export function FullscreenPlayer({
               className={cn(
                 "rounded-full border-0 px-[14px] py-[5px] text-[12px] font-[600] cursor-pointer transition-colors",
                 mobileTab === "lyrics"
-                  ? "bg-white text-black"
+                  ? "bg-accent-brand text-btn-primary-text"
                   : "bg-transparent text-white/75",
               )}
             >

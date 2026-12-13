@@ -48,7 +48,7 @@ export function FullscreenTransportControls() {
   const { t } = useTranslation();
 
   return (
-    <div className="flex w-full items-center justify-center gap-[18px]">
+    <div className="transport flex w-full items-center justify-center gap-[18px]">
       <button
         type="button"
         aria-label={
