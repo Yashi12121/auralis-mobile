@@ -38,7 +38,7 @@ export const MobileBottomNav = memo(function MobileBottomNav({
   const items = [
     {
       id: "home",
-      label: t("nav.home") || "Home",
+      label: "Home",
       active: isHome,
       Icon: isHome ? Home2Fill : Home2Line,
       onClick: () => {
@@ -55,7 +55,7 @@ export const MobileBottomNav = memo(function MobileBottomNav({
     },
     {
       id: "library",
-      label: t("nav.library") || "Library",
+      label: "Library",
       active: isLibrary,
       Icon: isLibrary ? PlaylistFill : PlaylistLine,
       onClick: () => {

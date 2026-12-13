@@ -3,7 +3,6 @@ import { SkipNext } from "@solar-icons/react";
 import { PlayFill, PauseFill } from "@mingcute/react";
 import { usePlayerState } from "@/features/player/hooks/usePlayerState";
 import { playerEngine } from "@/features/player/engine/playerEngine";
-import { CrossfadeCover } from "@/features/player/ui/CrossfadeCover";
 
 export interface MobileMiniPlayerProps {
   onFullscreenOpen: () => void;
@@ -12,12 +11,15 @@ export interface MobileMiniPlayerProps {
 export const MobileMiniPlayer = memo(function MobileMiniPlayer({
   onFullscreenOpen,
 }: MobileMiniPlayerProps) {
-  const { currentTrack, isPlaying, currentTime, duration } = usePlayerState();
+  const { currentTrack, status, positionMs, durationMs } = usePlayerState();
 
   if (!currentTrack) return null;
 
+  const isPlaying = status === "playing";
   const progressPct =
-    duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
+    durationMs > 0
+      ? Math.min(100, Math.max(0, (positionMs / durationMs) * 100))
+      : 0;
 
   return (
     <div className="md:hidden shrink-0 px-[8px] pt-[2px] pb-[4px] z-[55]">
@@ -31,14 +33,17 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
             onFullscreenOpen();
           }
         }}
-        className="relative flex h-[58px] w-full items-center gap-[10px] overflow-hidden rounded-[14px] bg-bg-panel/95 backdrop-blur-2xl border border-black/[0.06] dark:border-white/[0.08] px-[10px] cursor-pointer select-none active:scale-[0.99] transition-transform"
+        className="relative flex h-[58px] w-full items-center gap-[10px] overflow-hidden rounded-[14px] bg-bg-panel/95 backdrop-blur-md border border-black/[0.06] dark:border-white/[0.08] px-[10px] cursor-pointer select-none active:scale-[0.99] transition-transform"
       >
         <div className="h-[42px] w-[42px] shrink-0 overflow-hidden rounded-[9px] bg-fill">
-          <CrossfadeCover
-            src={currentTrack.coverUrl}
-            alt={currentTrack.title}
-            className="h-full w-full object-cover"
-          />
+          {currentTrack.coverUrl ? (
+            <img
+              src={currentTrack.coverUrl}
+              alt={currentTrack.title}
+              draggable={false}
+              className="h-full w-full object-cover"
+            />
+          ) : null}
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col justify-center">
@@ -46,7 +51,7 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
             {currentTrack.title}
           </span>
           <span className="truncate text-[12px] leading-[1.25] text-text-tertiary">
-            {currentTrack.artist}
+            {currentTrack.artists}
           </span>
         </div>
 
@@ -57,7 +62,7 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
           <button
             type="button"
             aria-label={isPlaying ? "Pause" : "Play"}
-            onClick={() => playerEngine.togglePlay()}
+            onClick={() => playerEngine.togglePlayPause()}
             className="flex h-[38px] w-[38px] items-center justify-center rounded-full border-0 bg-transparent text-text-primary active:scale-90 transition-transform cursor-pointer"
           >
             {isPlaying ? <PauseFill size={22} /> : <PlayFill size={22} />}
@@ -66,7 +71,9 @@ export const MobileMiniPlayer = memo(function MobileMiniPlayer({
           <button
             type="button"
             aria-label="Next track"
-            onClick={() => void playerEngine.next()}
+            onClick={() =>
+              playerEngine.dispatch({ type: "SKIP_NEXT", isAutoEnd: false })
+            }
             className="flex h-[36px] w-[36px] items-center justify-center rounded-full border-0 bg-transparent text-text-secondary active:scale-90 transition-transform cursor-pointer"
           >
             <SkipNext size={20} weight="Bold" />

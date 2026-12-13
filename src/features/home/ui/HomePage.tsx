@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { PlayFill } from "@mingcute/react";
 import PopularTracksSection from "./PopularTracksSection";
 import DailyMixesSection from "./DailyMixesSection";
 import MyWaveHero, { MyWaveBackdrop } from "./MyWaveHero";
@@ -14,121 +13,56 @@ import { useTranslation } from "@/languages";
 import Button from "@/shared/ui/Button";
 import { useHomeBackdrop } from "../hooks/useHomeBackdrop";
 import { getAuthSession, isLocalGuestSession } from "@/shared/api";
-import { useAuthStore } from "@/features/auth";
-import { playerEngine } from "@/features/player";
 import { useAuralisFastFeed } from "@/mobile/useAuralisFastFeed";
-import logo from "@/assets/logo.svg";
 
 export default function HomePage() {
   const [attempt, setAttempt] = useState(0);
   const isSelfOwnedAuth = isLocalGuestSession(getAuthSession());
   if (isSelfOwnedAuth) {
-    return (
-      <AuralisFastHome
-        key={attempt}
-        onRetry={() => setAttempt((n) => n + 1)}
-      />
-    );
+    return <AuralisFastHome key={attempt} />;
   }
   return <HomeFeed key={attempt} onRetry={() => setAttempt((n) => n + 1)} />;
 }
 
-function AuralisFastHome({ onRetry }: { onRetry: () => void }) {
+function AuralisFastHome() {
   const { t } = useTranslation();
-  const user = useAuthStore((s) => s.user);
-  const { data, loading } = useAuralisFastFeed(true);
-
-  const hasContent =
-    Boolean(data?.trendingTracks.length) ||
-    Boolean(data?.popularAlbums.length) ||
-    Boolean(data?.chillTracks.length);
-
-  const playQuickMix = () => {
-    const queue = data?.allPlayableTracks ?? [];
-    if (queue.length > 0) {
-      const first = queue[0]!;
-      void playerEngine.playTrack(first, queue, "Auralis Mix", first.coverUrl);
-    }
-  };
+  const { data } = useAuralisFastFeed(true);
+  const { data: recentlyPlayed } = useRecentlyPlayed(20);
 
   return (
     <div className="relative h-full w-full overflow-y-auto overflow-x-hidden bg-transparent pt-[10px] pb-[16px]">
       <MyWaveBackdrop />
-      <div className="relative z-1 w-full">
-        {/* Compact responsive Auralis Hero */}
-        <section className="mx-[14px] md:mx-[24px] mb-[16px] mt-[4px] flex items-center justify-between gap-[12px] rounded-[18px] bg-white/[0.06] dark:bg-white/[0.05] backdrop-blur-xl border border-black/[0.06] dark:border-white/[0.08] px-[16px] py-[16px] md:px-[24px] md:py-[22px]">
-          <div className="flex min-w-0 flex-1 items-center gap-[12px]">
-            <img
-              src={logo}
-              alt="Auralis"
-              width={36}
-              height={36}
-              draggable={false}
-              className="theme-logo h-[34px] w-[34px] shrink-0 object-contain select-none"
-            />
-            <div className="flex min-w-0 flex-col">
-              <span className="text-[11.5px] font-[500] text-text-tertiary truncate">
-                Auralis Music
-              </span>
-              <h1 className="m-0 truncate text-[20px] md:text-[26px] font-[700] tracking-[-0.02em] text-text-primary leading-[1.15]">
-                {user?.displayName ? `Hi, ${user.displayName}` : "Auralis Mix"}
-              </h1>
-            </div>
-          </div>
+      <div className="relative z-1 w-full pb-[16px]">
+        {data.popularHits.length > 0 && (
+          <PopularTracksSection
+            title="Popular Hits"
+            items={data.popularHits}
+            headingMarginTop="mt-[6px]"
+          />
+        )}
 
-          <Button
-            type="button"
-            variant="primary"
-            disabled={!data?.allPlayableTracks.length}
-            onClick={playQuickMix}
-            className="h-[40px] shrink-0 gap-[6px] rounded-full px-[16px] text-[13px] font-[600]"
-          >
-            <PlayFill size={16} />
-            <span>Play Mix</span>
-          </Button>
-        </section>
+        {data.popularAlbums.length > 0 && (
+          <PopularTracksSection
+            title={t("home.popularAlbums") || "Popular Albums"}
+            items={data.popularAlbums}
+            headingMarginTop="mt-[22px]"
+          />
+        )}
 
-        {loading && !hasContent ? (
-          <HomePageSkeleton />
-        ) : !hasContent ? (
-          <div className="flex min-h-[45vh] w-full flex-col items-center justify-center gap-[8px] px-[24px] text-center">
-            <span className="text-title font-[600] text-text-primary">
-              {t("home.load_failed")}
-            </span>
-            <Button
-              variant="secondary"
-              onClick={onRetry}
-              className="mt-[6px] !h-[36px] !rounded-[10px] px-[16px]"
-            >
-              {t("offline.try_again")}
-            </Button>
-          </div>
-        ) : (
-          <div className="w-full pb-[16px]">
-            {data && data.trendingTracks.length > 0 && (
-              <PopularTracksSection
-                title={t("home.whatEveryonesOn") || "Trending Now"}
-                items={data.trendingTracks}
-                headingMarginTop="mt-[6px]"
-              />
-            )}
+        {data.thailandTopHits.length > 0 && (
+          <PopularTracksSection
+            title="Thailand Top Hits"
+            items={data.thailandTopHits}
+            headingMarginTop="mt-[22px]"
+          />
+        )}
 
-            {data && data.popularAlbums.length > 0 && (
-              <PopularTracksSection
-                title={t("home.popularAlbums") || "Popular Albums"}
-                items={data.popularAlbums}
-                headingMarginTop="mt-[20px]"
-              />
-            )}
-
-            {data && data.chillTracks.length > 0 && (
-              <PopularTracksSection
-                title={t("home.mostListened") || "Chill & Focus"}
-                items={data.chillTracks}
-                headingMarginTop="mt-[20px]"
-              />
-            )}
-          </div>
+        {recentlyPlayed && recentlyPlayed.length > 0 && (
+          <PopularTracksSection
+            title={t("home.jumpBackIn") || "Jump Back In"}
+            items={recentlyPlayed}
+            headingMarginTop="mt-[22px]"
+          />
         )}
       </div>
     </div>

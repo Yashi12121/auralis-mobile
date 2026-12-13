@@ -12,6 +12,10 @@ import {
 } from "@/shared/media/soundcloud";
 import { resolveLinerStream } from "@/shared/media/liner/linerPlayback";
 import { getAuthSession, isLocalGuestSession } from "@/shared/api";
+import {
+  proxyNativeAudioUrl,
+  resolveNativeAndroidAudio,
+} from "@/mobile/nativeAudio";
 import { isLocalTrackId, localTrackAudioUrl } from "@/shared/media/local";
 import { savedAudioUrl, savedTrackRecord } from "@/shared/media/saved";
 import { isAbortError } from "@/shared/utils/abort";
@@ -58,6 +62,13 @@ async function resolveYoutubeAudio(
   progressive: boolean,
   signal?: AbortSignal,
 ): Promise<PlaybackStream> {
+  // On native Android, resolve & stream via our built-in Java LocalAudioProxy (exact UA + 127.0.0.1 CORS + 206 seeking)
+  const nativeStream = await resolveNativeAndroidAudio(videoId);
+  if (nativeStream) {
+    const stream = fromInnertubeStream(nativeStream);
+    stream.resolvedVideoId = videoId;
+    return stream;
+  }
   let accountFailure: string | null = null;
   if (
     isYoutubeSignedIn() &&
@@ -111,9 +122,15 @@ async function resolveSoundCloud(
   signal?: AbortSignal,
 ): Promise<PlaybackStream> {
   try {
-    return fromSoundCloudStream(
-      await resolveSoundCloudStream(track.id, { signal }),
-    );
+    const resolved = await resolveSoundCloudStream(track.id, { signal });
+    if ("url" in resolved && typeof resolved.url === "string" && resolved.url) {
+      const proxiedUrl = await proxyNativeAudioUrl(
+        resolved.url,
+        resolved.mimeType || "audio/mpeg",
+      );
+      return fromSoundCloudStream({ ...resolved, url: proxiedUrl });
+    }
+    return fromSoundCloudStream(resolved);
   } catch (soundCloudError) {
     if (isAbortError(soundCloudError, signal)) throw soundCloudError;
     log(

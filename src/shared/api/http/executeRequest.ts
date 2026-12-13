@@ -4,6 +4,7 @@ import {
   getValidAccessToken,
   refreshAuthSession,
 } from "../auth-session";
+import { handleAuralisLocalApiRequest } from "../auralisAccountStore";
 import { getApiBaseUrl } from "../baseUrl";
 import { signApiRequest, syncServerTime } from "../requestSigner";
 import { telemetry } from "@/shared/telemetry";
@@ -149,6 +150,10 @@ async function send(
 }
 
 export async function executeRequest(input: RequestInput): Promise<unknown> {
+  const local = await handleAuralisLocalApiRequest(input);
+  if (local.handled) {
+    return local.data;
+  }
   const trace: RequestTrace = {
     method: input.method,
     path: input.path,

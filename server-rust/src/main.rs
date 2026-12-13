@@ -32,6 +32,7 @@ struct Config {
     discord_client_id: String,
     discord_client_secret: String,
     data_file: PathBuf,
+    sync_file: PathBuf,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -81,6 +82,7 @@ struct AppState {
     http: reqwest::Client,
     users: Arc<RwLock<Vec<StoredUser>>>,
     attempts: Arc<RwLock<HashMap<String, OAuthAttempt>>>,
+    sync_states: Arc<RwLock<HashMap<String, serde_json::Value>>>,
 }
 
 fn random_hex(bytes: usize) -> String {
@@ -171,6 +173,66 @@ fn load_users(cfg: &Config) -> Vec<StoredUser> {
         .ok()
         .and_then(|raw| serde_json::from_str::<Vec<StoredUser>>(&raw).ok())
         .unwrap_or_default()
+}
+
+fn load_sync_states(cfg: &Config) -> HashMap<String, serde_json::Value> {
+    fs::read_to_string(&cfg.sync_file)
+        .ok()
+        .and_then(|raw| serde_json::from_str::<HashMap<String, serde_json::Value>>(&raw).ok())
+        .unwrap_or_default()
+}
+
+fn save_sync_states(cfg: &Config, map: &HashMap<String, serde_json::Value>) {
+    if let Some(parent) = cfg.sync_file.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    if let Ok(json) = serde_json::to_string_pretty(map) {
+        let _ = fs::write(&cfg.sync_file, json);
+    }
+}
+
+#[derive(Deserialize)]
+struct SyncQuery {
+    account: String,
+}
+
+async fn get_sync_state(
+    State(state): State<AppState>,
+    Query(q): Query<SyncQuery>,
+) -> impl IntoResponse {
+    let key = q.account.trim().to_lowercase();
+    if key.is_empty() {
+        return err_json(StatusCode::BAD_REQUEST, "MISSING_ACCOUNT", "Missing account.")
+            .into_response();
+    }
+    let guard = state.sync_states.read().unwrap();
+    let val = guard.get(&key).cloned().unwrap_or(serde_json::Value::Null);
+    (
+        StatusCode::OK,
+        Json(serde_json::json!({ "ok": true, "account": key, "state": val })),
+    )
+        .into_response()
+}
+
+#[derive(Deserialize)]
+struct SyncPutBody {
+    account: String,
+    state: serde_json::Value,
+}
+
+async fn put_sync_state(
+    State(state): State<AppState>,
+    Json(body): Json<SyncPutBody>,
+) -> impl IntoResponse {
+    let key = body.account.trim().to_lowercase();
+    if key.is_empty() {
+        return err_json(StatusCode::BAD_REQUEST, "MISSING_ACCOUNT", "Missing account.")
+            .into_response();
+    }
+    let mut guard = state.sync_states.write().unwrap();
+    guard.insert(key.clone(), body.state);
+    save_sync_states(&state.cfg, &guard);
+    (StatusCode::OK, Json(serde_json::json!({ "ok": true, "account": key }))).into_response()
 }
 
 fn sanitize_username(raw: &str) -> String {
@@ -772,14 +834,19 @@ async fn main() {
         data_file: PathBuf::from(
             std::env::var("DATA_FILE").unwrap_or_else(|_| "data/users.json".to_string()),
         ),
+        sync_file: PathBuf::from(
+            std::env::var("SYNC_FILE").unwrap_or_else(|_| "data/sync.json".to_string()),
+        ),
     });
 
     let users = load_users(&cfg);
+    let sync_states = load_sync_states(&cfg);
     let state = AppState {
         cfg,
         http: reqwest::Client::new(),
         users: Arc::new(RwLock::new(users)),
         attempts: Arc::new(RwLock::new(HashMap::new())),
+        sync_states: Arc::new(RwLock::new(sync_states)),
     };
 
     let app = Router::new()
@@ -788,6 +855,7 @@ async fn main() {
         .route("/v1/auth/login", post(login))
         .route("/v1/auth/refresh", post(refresh))
         .route("/v1/me", get(get_me))
+        .route("/v1/sync/state", get(get_sync_state).put(put_sync_state))
         .route("/v1/auth/provider/{provider}/start", post(start_provider))
         .route(
             "/v1/auth/provider/{provider}/callback",
