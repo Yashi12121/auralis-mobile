@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { InnertubeError } from "./innertubeClient";
 
 const PROBE_OFFSET = 1_048_576 + 4096;
@@ -16,6 +17,11 @@ export async function assertStreamReachable(
   contentLength: number | undefined,
   signal?: AbortSignal,
 ): Promise<void> {
+  // On Android native WebView, skip extra CapacitorHttp binary probe round-trip
+  // because ANDROID_VR/VISIONOS stream URLs play directly via native HTMLAudioElement.
+  if (Capacitor.isNativePlatform()) {
+    return;
+  }
   const probe = new URL(url);
   const offset =
     contentLength && contentLength > PROBE_OFFSET ? PROBE_OFFSET : 0;

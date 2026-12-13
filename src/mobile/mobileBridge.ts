@@ -59,6 +59,38 @@ function writeStoredSession(
   }
 }
 
+function toPlainHeaders(
+  input?: HeadersInit,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!input) return out;
+  if (input instanceof Headers) {
+    input.forEach((value, key) => {
+      out[key] = value;
+    });
+    return out;
+  }
+  if (Array.isArray(input)) {
+    for (const [k, v] of input) {
+      out[k] = v;
+    }
+    return out;
+  }
+  for (const [k, v] of Object.entries(input)) {
+    if (v !== undefined && v !== null) {
+      out[k] = String(v);
+    }
+  }
+  return out;
+}
+
+function findHeaderKey(
+  obj: Record<string, string>,
+  lowerName: string,
+): string | undefined {
+  return Object.keys(obj).find((k) => k.toLowerCase() === lowerName);
+}
+
 function installEdgeFetchPatch(): void {
   const originalFetch = window.fetch.bind(window);
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
@@ -71,24 +103,50 @@ function installEdgeFetchPatch(): void {
 
     const existingHeaders =
       init?.headers ?? (input instanceof Request ? input.headers : undefined);
-    const headers = new Headers(existingHeaders);
-    let mutated = false;
+    // CRITICAL: Always pass a PLAIN object to CapacitorHttp (new Headers() serializes to {} in Capacitor bridge!)
+    const headers = toPlainHeaders(existingHeaders);
+    let mutated = existingHeaders instanceof Headers;
 
     // Rewrite Electron's custom user-agent override header into real User-Agent for CapacitorHttp
-    const customUa = headers.get("x-liner-user-agent");
-    if (customUa) {
-      headers.delete("x-liner-user-agent");
-      headers.set("User-Agent", customUa);
+    const uaKey = findHeaderKey(headers, "x-liner-user-agent");
+    if (uaKey) {
+      const customUa = headers[uaKey];
+      delete headers[uaKey];
+      headers["User-Agent"] = customUa;
       mutated = true;
     }
 
-    if (
+    // Ensure YouTube Music & YouTube InnerTube receive proper Origin/Referer on Android CapacitorHttp
+    if (urlStr.startsWith("https://music.youtube.com/")) {
+      if (!findHeaderKey(headers, "origin")) {
+        headers["Origin"] = "https://music.youtube.com";
+        mutated = true;
+      }
+      if (!findHeaderKey(headers, "referer")) {
+        headers["Referer"] = "https://music.youtube.com/";
+        mutated = true;
+      }
+      if (!findHeaderKey(headers, "user-agent")) {
+        headers["User-Agent"] =
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+        mutated = true;
+      }
+    } else if (urlStr.startsWith("https://www.youtube.com/")) {
+      if (!findHeaderKey(headers, "origin")) {
+        headers["Origin"] = "https://www.youtube.com";
+        mutated = true;
+      }
+      if (!findHeaderKey(headers, "referer")) {
+        headers["Referer"] = "https://www.youtube.com/";
+        mutated = true;
+      }
+    } else if (
       currentEdgeKey &&
       (urlStr.includes("api.tryliner.fun") ||
         urlStr.includes("staging.tryliner.fun"))
     ) {
-      if (!headers.has("x-liner-edge")) {
-        headers.set("x-liner-edge", currentEdgeKey);
+      if (!findHeaderKey(headers, "x-liner-edge")) {
+        headers["x-liner-edge"] = currentEdgeKey;
         mutated = true;
       }
     }
@@ -96,7 +154,7 @@ function installEdgeFetchPatch(): void {
     if (!mutated) {
       return originalFetch(input, init);
     }
-    return originalFetch(input, { ...init, headers });
+    return originalFetch(urlStr, { ...init, headers });
   };
 }
 

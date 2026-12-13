@@ -57,7 +57,7 @@ async function fetchFastFeed(): Promise<FastHomeFeedData> {
       seen.add(raw.id);
       const track = toClientTrack(raw as never);
       tracks.push(track);
-      items.push({ type: "track", item: track });
+      items.push({ type: "track", item: track, playCount: track.playCount ?? 0 });
       if (items.length >= 16) break;
     }
     return { items, tracks };
@@ -82,10 +82,14 @@ async function fetchFastFeed(): Promise<FastHomeFeedData> {
           coverUrl:
             typeof raw.coverUrl === "string"
               ? raw.coverUrl
-              : (raw.cover as { url?: string } | undefined)?.url,
-          year: typeof raw.year === "number" ? raw.year : undefined,
+              : ((raw.cover as { url?: string } | undefined)?.url ?? ""),
+          totalTracks:
+            typeof raw.totalTracks === "number" ? raw.totalTracks : 10,
+          albumType:
+            typeof raw.albumType === "string" ? raw.albumType : "Album",
         },
-      } as PopularItem);
+        playCount: 0,
+      });
       if (out.length >= 14) break;
     }
     return out;
