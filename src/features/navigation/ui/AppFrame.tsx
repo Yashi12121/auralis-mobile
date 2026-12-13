@@ -75,6 +75,8 @@ import {
 import { UpdateModal, UpdateToastBridge } from "@/features/updater";
 import { YoutubeSignInNotice } from "@/features/youtube-auth";
 import { HumanCheckNotice } from "@/features/human-check";
+import { MobileBottomNav } from "@/mobile/MobileBottomNav";
+import { MobileMiniPlayer } from "@/mobile/MobileMiniPlayer";
 
 interface AppFrameProps {
   children: React.ReactNode;
@@ -818,13 +820,13 @@ export default function AppFrame({ children }: AppFrameProps) {
     >
       <div
         className={cn(
-          "flex-1 min-h-0 flex flex-row w-full gap-1.5 overflow-hidden relative z-10",
+          "flex-1 min-h-0 flex flex-col md:flex-row w-full md:gap-1.5 overflow-hidden relative z-10",
           fullscreenPlayerOpen && fullscreenEffectsReady && "invisible",
         )}
       >
         <aside
           ref={sidebarRef}
-          className="w-[56px] shrink-0 z-[45] relative flex flex-col"
+          className="hidden md:flex w-[56px] shrink-0 z-[45] relative flex-col"
         >
           <Sidebar
             searchOpen={searchOpen}
@@ -832,7 +834,7 @@ export default function AppFrame({ children }: AppFrameProps) {
           />
         </aside>
 
-        <div className="flex-1 flex flex-col min-w-0 h-full relative gap-1 overflow-hidden">
+        <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full relative gap-1 overflow-hidden">
           <AnimatePresence>
             {!isFullscreenPlayer && (
               <motion.div
@@ -841,7 +843,7 @@ export default function AppFrame({ children }: AppFrameProps) {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.22, ease: "easeOut" }}
-                className="shrink-0 z-[45]"
+                className="hidden md:block shrink-0 z-[45]"
               >
                 <Header
                   searchOpen={searchOpen}
@@ -902,8 +904,7 @@ export default function AppFrame({ children }: AppFrameProps) {
                     animate={{ x: 0 }}
                     exit={{ x: RIGHT_DRAWER_WIDTH + SHELL_EDGE_GAP }}
                     transition={RIGHT_DRAWER_TRANSITION}
-                    className="pointer-events-auto absolute top-0 bottom-0 right-0 z-[50]"
-                    style={{ width: RIGHT_DRAWER_WIDTH }}
+                    className="pointer-events-auto absolute top-0 bottom-0 right-0 z-[50] w-full md:w-[440px]"
                   >
                     <RightDrawer />
                   </motion.aside>
@@ -913,19 +914,29 @@ export default function AppFrame({ children }: AppFrameProps) {
           </div>
 
           {shouldShowMiniPlayer && (
-            <div
-              ref={miniPlayerContainerRef}
-              // Above the right drawer (z-50) so the player's volume/speed/queue
-              // popups, which live in this stacking context, aren't hidden by it.
-              className="relative z-[55] w-full shrink-0"
-            >
-              <MiniPlayer
-                embedded
-                onQueueOpenChange={handleQueuePopupToggle}
-                onQueueToggle={handleQueuePopupToggleRequest}
-                onFullscreenOpen={openFullscreenPlayer}
-              />
-            </div>
+            <>
+              <div
+                ref={miniPlayerContainerRef}
+                // Above the right drawer (z-50) so the player's volume/speed/queue
+                // popups, which live in this stacking context, aren't hidden by it.
+                className="hidden md:block relative z-[55] w-full shrink-0"
+              >
+                <MiniPlayer
+                  embedded
+                  onQueueOpenChange={handleQueuePopupToggle}
+                  onQueueToggle={handleQueuePopupToggleRequest}
+                  onFullscreenOpen={openFullscreenPlayer}
+                />
+              </div>
+              <MobileMiniPlayer onFullscreenOpen={openFullscreenPlayer} />
+            </>
+          )}
+
+          {!isFullscreenPlayer && (
+            <MobileBottomNav
+              searchOpen={searchOpen}
+              onSearchToggle={handleSearchToggle}
+            />
           )}
         </div>
       </div>
@@ -987,14 +998,9 @@ export default function AppFrame({ children }: AppFrameProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.99 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className={`absolute right-0 z-[60] flex flex-col items-center pointer-events-none pt-[54px]`}
-            style={{
-              left: SIDEBAR_WIDTH + SHELL_EDGE_GAP,
-              right: SHELL_EDGE_GAP,
-              top: 6,
-            }}
+            className="absolute left-[10px] right-[10px] top-[8px] md:left-[58px] md:right-[6px] md:top-[6px] z-[60] flex flex-col items-center pointer-events-none pt-[8px] md:pt-[54px]"
           >
-            <div className="w-[min(660px,calc(100vw-72px))] h-[54px] rounded-control pointer-events-auto flex items-center px-[18px] gap-[14px] bg-bg-panel border border-border-primary/50">
+            <div className="w-full md:w-[min(660px,calc(100vw-72px))] h-[50px] md:h-[54px] rounded-control pointer-events-auto flex items-center px-[14px] md:px-[18px] gap-[12px] md:gap-[14px] bg-bg-panel border border-border-primary/50">
               <span className="shrink-0 flex items-center justify-center text-text-tertiary">
                 <AnimatePresence mode="wait" initial={false}>
                   {searchLoading ? (
@@ -1072,7 +1078,7 @@ export default function AppFrame({ children }: AppFrameProps) {
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.99 }}
                   transition={{ duration: 0.1, ease: [0.16, 1, 0.3, 1] }}
-                  className="w-[min(660px,calc(100vw-72px))] mt-[8px] max-h-[500px] h-[500px] rounded-control pointer-events-auto flex flex-col overflow-hidden bg-bg-panel border border-border-primary/50"
+                  className="w-full md:w-[min(660px,calc(100vw-72px))] mt-[8px] max-h-[65dvh] md:max-h-[500px] h-[65dvh] md:h-[500px] rounded-control pointer-events-auto flex flex-col overflow-hidden bg-bg-panel border border-border-primary/50"
                 >
                   <div className="flex gap-[6px] px-[14px] pt-[12px] pb-[6px] shrink-0 overflow-x-auto">
                     {filterKeys.map((key) => {
@@ -1176,7 +1182,7 @@ export default function AppFrame({ children }: AppFrameProps) {
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.99 }}
                   transition={{ duration: 0.1, ease: [0.16, 1, 0.3, 1] }}
-                  className="w-[min(660px,calc(100vw-72px))] mt-[8px] max-h-[480px] h-auto rounded-control pointer-events-auto flex flex-col overflow-hidden bg-bg-panel border border-border-primary/50"
+                  className="w-full md:w-[min(660px,calc(100vw-72px))] mt-[8px] max-h-[65dvh] md:max-h-[480px] h-auto rounded-control pointer-events-auto flex flex-col overflow-hidden bg-bg-panel border border-border-primary/50"
                 >
                   <SearchHistoryList
                     onSelectQuery={handleSelectHistoryQuery}

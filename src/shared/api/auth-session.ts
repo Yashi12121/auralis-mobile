@@ -10,7 +10,7 @@ const STORAGE_KEY = "liner_auth_session";
 export const LOCAL_GUEST_TOKEN = "auralis-local-guest";
 
 export function isLocalGuestSession(s: AuthTokens | null | undefined): boolean {
-  return s?.accessToken === LOCAL_GUEST_TOKEN;
+  return Boolean(s?.accessToken?.startsWith(LOCAL_GUEST_TOKEN));
 }
 const DEAD_REFRESH_CODES = new Set([
   "INVALID_REFRESH_TOKEN",

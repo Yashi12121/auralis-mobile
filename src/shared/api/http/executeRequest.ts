@@ -76,7 +76,7 @@ async function startToken(
 ): Promise<string | null> {
   if (input.allowRefresh === false) return null;
   const session = getAuthSession();
-  if (session?.accessToken === "auralis-local-guest") return null;
+  if (session?.accessToken?.startsWith("auralis-local-guest")) return null;
   const token = await getValidAccessToken();
   if (token || !session?.accessToken || isAuthPath(input.path)) return token;
   const expiryMs = getSessionExpiryMs(session);

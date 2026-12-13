@@ -18,6 +18,10 @@ import {
   clearScreenCache,
 } from "@/shared/cache/screenCache";
 import { useSearchHistoryStore } from "@/features/search/store/searchHistoryStore";
+import {
+  auralisLoginLocal,
+  auralisRegisterLocal,
+} from "@/mobile/auralisAuth";
 import { prefersSignOutWithLiner, signOutYoutube } from "@/shared/youtube";
 
 export type AuthStatus = "initializing" | "authenticated" | "anonymous";
@@ -132,21 +136,28 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
   login: async (email, password) => {
-    const result = await api.login(email, password);
+    const tokens = await auralisLoginLocal(email, password);
+    setAuthSession(tokens);
     queryCache.clear();
     clearScreenCache();
     clearPersistedScreenCache();
-    set({ status: "authenticated", user: result.user });
+    set({ status: "authenticated", user: tokens.user });
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("library:changed"));
     }
   },
   register: async (email, password, username, displayName) => {
-    const result = await api.register(email, password, username, displayName);
+    const tokens = await auralisRegisterLocal(
+      email,
+      password,
+      username,
+      displayName,
+    );
+    setAuthSession(tokens);
     queryCache.clear();
     clearScreenCache();
     clearPersistedScreenCache();
-    set({ status: "authenticated", user: result.user });
+    set({ status: "authenticated", user: tokens.user });
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("library:changed"));
     }

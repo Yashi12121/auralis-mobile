@@ -450,21 +450,46 @@ export default function SettingsModal() {
       open={open}
       onOpenChange={(next) => (!next ? handleClose() : undefined)}
       maxWidth={940}
-      className="p-0 h-[720px] !max-h-[90vh] !flex-row overflow-hidden !bg-bg-canvas !backdrop-blur-none !backdrop-saturate-100"
+      className="p-0 h-[86dvh] md:h-[720px] !max-h-[90dvh] !flex-col md:!flex-row overflow-hidden !bg-bg-canvas !backdrop-blur-none !backdrop-saturate-100"
     >
-      <SettingsSidebar
-        groups={filteredGroups}
-        activeTab={activeTab}
-        onSelect={selectTab}
-        labels={tabLabels}
-        icons={TAB_ICONS}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        onClose={handleClose}
-      />
+      <div className="hidden md:flex min-h-0 shrink-0">
+        <SettingsSidebar
+          groups={filteredGroups}
+          activeTab={activeTab}
+          onSelect={selectTab}
+          labels={tabLabels}
+          icons={TAB_ICONS}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          onClose={handleClose}
+        />
+      </div>
+
+      {/* Mobile horizontal scrollable tab strip */}
+      <div className="flex md:hidden shrink-0 items-center gap-[6px] overflow-x-auto px-[12px] pt-[12px] pb-[6px]">
+        {filteredGroups.flatMap((g) => g.ids).map((id) => {
+          const Icon = TAB_ICONS[id];
+          const isActive = id === activeTab;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => selectTab(id)}
+              className={`flex shrink-0 items-center gap-[6px] rounded-full border-0 px-[12px] py-[7px] text-[12.5px] font-[500] cursor-pointer transition-colors ${
+                isActive
+                  ? "bg-text-primary text-bg-primary"
+                  : "bg-fill text-text-secondary"
+              }`}
+            >
+              <Icon size={14} />
+              <span>{tabLabels[id]}</span>
+            </button>
+          );
+        })}
+      </div>
 
       {/* the sidebar sits on the black canvas, the page in its own card beside it */}
-      <div className="relative my-[8px] mr-[8px] flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[14px] rounded-l-[8px] bg-bg-surface dark:bg-bg-elevated">
+      <div className="relative m-[8px] md:ml-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[14px] md:rounded-l-[8px] bg-bg-surface dark:bg-bg-elevated">
         <DialogHeader
           className="shrink-0 px-[20px] pt-[20px] pb-[16px]"
           title={tabLabels[activeTab]}

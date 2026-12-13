@@ -1,6 +1,6 @@
 {
   "name": "@auralis/mobile",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "type": "module",
   "private": true,
   "description": "Auralis Music Player for Android",
@@ -8,6 +8,7 @@
     "name": "Auralis"
   },
   "scripts": {
+    "rust:build": "node rust-core/build-wasm.mjs",
     "dev": "vite --host",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
