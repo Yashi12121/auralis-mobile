@@ -22,13 +22,14 @@ export function KawarpWrapper({ src, onLoad, onError }: KawarpWrapperProps) {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
     let engine: KawarpEngine | null = null;
     try {
       engine = new KawarpEngine(canvas, {
-        warpIntensity: 1.1,
-        blurPasses: 8,
-        transitionDuration: 1000,
-        animationSpeed: 1.0,
+        warpIntensity: isMobile ? 0.85 : 1.1,
+        blurPasses: isMobile ? 3 : 8,
+        transitionDuration: isMobile ? 600 : 1000,
+        animationSpeed: isMobile ? 0.75 : 1.0,
         saturation: 1.3,
         scale: 1.18,
         dithering: 0.008,
@@ -56,8 +57,12 @@ export function KawarpWrapper({ src, onLoad, onError }: KawarpWrapperProps) {
     const applySize = () => {
       const rect = container.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
-      const width = Math.max(1, Math.round(rect.width * KAWARP_RENDER_SCALE));
-      const height = Math.max(1, Math.round(rect.height * KAWARP_RENDER_SCALE));
+      const scale =
+        typeof window !== "undefined" && window.innerWidth < 768
+          ? 0.25
+          : KAWARP_RENDER_SCALE;
+      const width = Math.max(1, Math.round(rect.width * scale));
+      const height = Math.max(1, Math.round(rect.height * scale));
       if (canvas.width === width && canvas.height === height) return;
       canvas.width = width;
       canvas.height = height;

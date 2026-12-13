@@ -51,30 +51,41 @@ function writeFlag(key: string) {
 export const MyWaveBackdrop = memo(function MyWaveBackdrop() {
   const shapeMask = `url(${waveBackdropImg})`;
   return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[520px] overflow-hidden select-none"
-      style={{
-        maskImage: BACKDROP_MASK,
-        WebkitMaskImage: BACKDROP_MASK,
-      }}
-    >
-      <div className="h-full w-full scale-[1.06] blur-[18px] opacity-55 dark:blur-[22px] dark:opacity-50">
-        <div
-          className="h-full w-full bg-accent-brand-text transition-colors duration-300 dark:bg-accent-brand"
-          style={{
-            maskImage: shapeMask,
-            WebkitMaskImage: shapeMask,
-            maskSize: "cover",
-            WebkitMaskSize: "cover",
-            maskPosition: "top center",
-            WebkitMaskPosition: "top center",
-            maskRepeat: "no-repeat",
-            WebkitMaskRepeat: "no-repeat",
-          }}
-        />
+    <>
+      {/* Zero-cost GPU radial glow on mobile phones (60fps scroll) */}
+      <div
+        aria-hidden
+        className="md:hidden pointer-events-none absolute inset-x-0 top-0 z-0 h-[280px] select-none"
+        style={{
+          background:
+            "radial-gradient(ellipse 90% 70% at 50% 0%, color-mix(in srgb, var(--accent-brand, #7a4dff) 26%, transparent), transparent 75%)",
+        }}
+      />
+      <div
+        aria-hidden
+        className="hidden md:block pointer-events-none absolute inset-x-0 top-0 z-0 h-[520px] overflow-hidden select-none"
+        style={{
+          maskImage: BACKDROP_MASK,
+          WebkitMaskImage: BACKDROP_MASK,
+        }}
+      >
+        <div className="h-full w-full scale-[1.06] blur-[18px] opacity-55 dark:blur-[22px] dark:opacity-50">
+          <div
+            className="h-full w-full bg-accent-brand-text transition-colors duration-300 dark:bg-accent-brand"
+            style={{
+              maskImage: shapeMask,
+              WebkitMaskImage: shapeMask,
+              maskSize: "cover",
+              WebkitMaskSize: "cover",
+              maskPosition: "top center",
+              WebkitMaskPosition: "top center",
+              maskRepeat: "no-repeat",
+              WebkitMaskRepeat: "no-repeat",
+            }}
+          />
+        </div>
       </div>
-    </div>
+    </>
   );
 });
 

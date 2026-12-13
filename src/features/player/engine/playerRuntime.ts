@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { usePlayerStore } from "../store/playerStore";
 import { ApiError } from "@/shared/api";
 import { log } from "@/shared/utils/logger";
@@ -134,7 +135,11 @@ export class PlayerRuntime {
     if (!audio) {
       audio = new Audio();
       audio.id = "liner-audio";
-      audio.crossOrigin = "anonymous";
+      // googlevideo.com does not send CORS headers to Android WebView (https://localhost),
+      // so crossOrigin="anonymous" blocks native playback on mobile.
+      if (!Capacitor.isNativePlatform()) {
+        audio.crossOrigin = "anonymous";
+      }
       audio.preload = "auto";
       if (typeof document !== "undefined") {
         document.body.appendChild(audio);
@@ -1271,6 +1276,7 @@ export class PlayerRuntime {
     stream: PlaybackStream,
     signal: AbortSignal,
   ): Promise<Blob | null> {
+    if (Capacitor.isNativePlatform()) return null;
     if (stream.blob) return stream.blob;
     if (stream.completed) return stream.completed;
     const startedAt = performance.now();

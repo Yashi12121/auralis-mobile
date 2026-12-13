@@ -112,10 +112,13 @@ export async function resolveDirectAudioStream(
   const failures: string[] = [];
   let profilesTried = 0;
   let profilesRefused = 0;
-  if (!options.profiles && Date.now() >= webRemixRetryAt) {
+  const hasPoTokenMinter =
+    typeof window !== "undefined" &&
+    typeof window.linerElectron?.mintPoToken === "function";
+  if (!options.profiles && hasPoTokenMinter && Date.now() >= webRemixRetryAt) {
     const stream = await resolveViaWebRemix(videoId, options, failures);
     if (stream) return stream;
-  } else if (!options.profiles) {
+  } else if (!options.profiles && hasPoTokenMinter) {
     failures.push(`WEB_REMIX paused: ${lastWebRemixError}`);
   }
   for (const profile of orderedProfiles(

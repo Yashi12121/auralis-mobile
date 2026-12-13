@@ -875,7 +875,7 @@ export default function AppFrame({ children }: AppFrameProps) {
               animate={{
                 clipPath: isRightDrawerOpen
                   ? `inset(0px ${RIGHT_DRAWER_WIDTH + SHELL_EDGE_GAP}px 0px 0px round 14px)`
-                  : "inset(0px 0px 0px 0px round 14px)",
+                  : "none",
               }}
               transition={RIGHT_DRAWER_TRANSITION}
               className={cn(
@@ -886,7 +886,11 @@ export default function AppFrame({ children }: AppFrameProps) {
                 "[--page-inset-bottom:0px] [--floating-inset-bottom:0px]",
               )}
             >
-              {coverGlow ? <DynamicBlurBackground isDark={isDark} /> : null}
+              {coverGlow ? (
+                <div className="hidden md:block">
+                  <DynamicBlurBackground isDark={isDark} />
+                </div>
+              ) : null}
               <div
                 ref={mainScrollRef}
                 className={`relative z-10 h-full ${

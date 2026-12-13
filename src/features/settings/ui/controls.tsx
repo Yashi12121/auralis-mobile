@@ -43,26 +43,14 @@ function matchesSearch({
 }
 
 function RowText({ title, description }: SearchableProps) {
-  const version = useChangeVersion(description);
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-      <span className="text-pretty text-text-primary text-label font-[500] leading-[18px] tracking-[-0.005em]">
+    <div className="flex min-w-[180px] flex-1 flex-col gap-[4px]">
+      <span className="break-words text-pretty text-text-primary text-label font-[500] leading-[20px] tracking-[-0.005em]">
         {title}
       </span>
       {description ? (
-        <span className="relative block max-w-[420px] text-pretty text-text-tertiary text-caption leading-[17px]">
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span
-              key={version}
-              className="block"
-              initial={{ y: 30, opacity: 0, filter: "blur(3px)" }}
-              animate={{ y: 0, opacity: 1, filter: "blur(0px)" }}
-              exit={{ y: -12, opacity: 0, filter: "blur(4px)" }}
-              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            >
-              {description}
-            </motion.span>
-          </AnimatePresence>
+        <span className="block max-w-[420px] break-words text-pretty text-text-tertiary text-caption leading-[18px]">
+          {description}
         </span>
       ) : null}
     </div>
@@ -82,16 +70,16 @@ export function SettingRow({ control, icon, ...text }: SettingRowProps) {
     <div
       className={cn(
         rowSurface,
-        "flex min-h-[52px] items-center justify-between gap-[14px] py-[10px]",
+        "flex flex-wrap md:flex-nowrap min-h-[52px] items-center justify-between gap-x-[14px] gap-y-[10px] py-[12px]",
       )}
     >
       {icon ? (
-        <span className="flex shrink-0 self-start pt-[1px] text-text-tertiary [&_svg]:h-[18px] [&_svg]:w-[18px]">
+        <span className="flex shrink-0 self-start pt-[2px] text-text-tertiary [&_svg]:h-[18px] [&_svg]:w-[18px]">
           {icon}
         </span>
       ) : null}
       <RowText {...text} />
-      {control ? <div className="shrink-0">{control}</div> : null}
+      {control ? <div className="shrink-0 max-w-full ml-auto">{control}</div> : null}
     </div>
   );
 }

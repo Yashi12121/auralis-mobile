@@ -30,7 +30,9 @@ export async function assertStreamReachable(
       0,
     );
   }
-  await response.body?.cancel().catch(() => undefined);
+  if (typeof response.body?.cancel === "function") {
+    await response.body.cancel().catch(() => undefined);
+  }
   if (!response.ok)
     throw new InnertubeError(
       `${REJECTED_PREFIX} ${response.status}`,

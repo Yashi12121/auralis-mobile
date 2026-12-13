@@ -62,29 +62,41 @@ function writeStoredSession(
 function installEdgeFetchPatch(): void {
   const originalFetch = window.fetch.bind(window);
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
-    if (!currentEdgeKey) {
-      return originalFetch(input, init);
-    }
     const urlStr =
       typeof input === "string"
         ? input
         : input instanceof URL
           ? input.toString()
           : input.url;
+
+    const existingHeaders =
+      init?.headers ?? (input instanceof Request ? input.headers : undefined);
+    const headers = new Headers(existingHeaders);
+    let mutated = false;
+
+    // Rewrite Electron's custom user-agent override header into real User-Agent for CapacitorHttp
+    const customUa = headers.get("x-liner-user-agent");
+    if (customUa) {
+      headers.delete("x-liner-user-agent");
+      headers.set("User-Agent", customUa);
+      mutated = true;
+    }
+
     if (
-      urlStr.includes("api.tryliner.fun") ||
-      urlStr.includes("staging.tryliner.fun")
+      currentEdgeKey &&
+      (urlStr.includes("api.tryliner.fun") ||
+        urlStr.includes("staging.tryliner.fun"))
     ) {
-      const headers = new Headers(
-        init?.headers ??
-          (input instanceof Request ? input.headers : undefined),
-      );
       if (!headers.has("x-liner-edge")) {
         headers.set("x-liner-edge", currentEdgeKey);
+        mutated = true;
       }
-      return originalFetch(input, { ...init, headers });
     }
-    return originalFetch(input, init);
+
+    if (!mutated) {
+      return originalFetch(input, init);
+    }
+    return originalFetch(input, { ...init, headers });
   };
 }
 
