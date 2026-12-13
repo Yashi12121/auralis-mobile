@@ -1,5 +1,10 @@
 import { getAuthSession, isLocalGuestSession } from "./auth-session";
 import { ApiError } from "./apiError";
+import {
+  hasGoogleCloudSync,
+  pullGoogleDriveState,
+  pushGoogleDriveState,
+} from "./googleDriveSync";
 import type { RequestInput } from "./http/executeRequest";
 import type {
   AddItemsResult,
@@ -265,64 +270,110 @@ export function mergeAccountStates(
 }
 
 let pushTimer: ReturnType<typeof setTimeout> | null = null;
-let syncInFlight: Promise<{ ok: boolean; error?: string }> | null = null;
+let syncInFlight: Promise<{ ok: boolean; via?: string; error?: string }> | null = null;
+let cachedDriveFileId: string | null = null;
+
+function hasAnySyncTransport(): boolean {
+  return hasGoogleCloudSync(currentAccountKey()) || Boolean(getSyncServerUrl());
+}
 
 function scheduleSyncPush(): void {
   if (typeof window === "undefined") return;
-  if (!getSyncServerUrl()) return;
+  if (!hasAnySyncTransport()) return;
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = setTimeout(() => {
     pushTimer = null;
     void syncAccountNow();
-  }, 900);
+  }, 1100);
 }
 
-export async function syncAccountNow(): Promise<{ ok: boolean; error?: string }> {
-  const baseUrl = getSyncServerUrl();
-  if (!baseUrl) return { ok: false, error: "No sync server URL configured" };
+export async function syncAccountNow(): Promise<{
+  ok: boolean;
+  via?: string;
+  error?: string;
+}> {
   if (!isLocalGuestSession(getAuthSession())) {
     return { ok: false, error: "Not signed into an Auralis account" };
+  }
+  const account = currentAccountKey();
+  const useGoogle = hasGoogleCloudSync(account);
+  const baseUrl = getSyncServerUrl();
+  if (!useGoogle && !baseUrl) {
+    return { ok: false, error: "Sign in with Google to enable automatic cloud sync" };
   }
   if (syncInFlight) return syncInFlight;
 
   syncInFlight = (async () => {
     try {
-      const account = currentAccountKey();
-      const local = loadAccountState(account);
+      let merged = loadAccountState(account);
+      let via: string | undefined;
+      let lastError: string | undefined;
 
-      // 1. Pull remote state
-      let merged = local;
-      const pullRes = await fetch(
-        `${baseUrl}/v1/sync/state?account=${encodeURIComponent(account)}`,
-        {
-          method: "GET",
-          headers: { Accept: "application/json" },
-        },
-      );
-      if (pullRes.ok) {
-        const body = (await pullRes.json().catch(() => null)) as {
-          state?: AuralisAccountState | null;
-        } | null;
-        if (body?.state) {
-          merged = mergeAccountStates(local, body.state);
-          saveAccountState(merged, account, false);
+      // 1. Primary: Zero-config Google Drive Cloud Sync (appDataFolder)
+      if (useGoogle) {
+        const pulled = await pullGoogleDriveState<AuralisAccountState>(account);
+        if (pulled.ok) {
+          cachedDriveFileId = pulled.fileId ?? cachedDriveFileId;
+          if (pulled.state) {
+            merged = mergeAccountStates(merged, pulled.state);
+            saveAccountState(merged, account, false);
+          }
+          const pushed = await pushGoogleDriveState(
+            account,
+            cachedDriveFileId,
+            merged,
+          );
+          if (pushed.ok) {
+            cachedDriveFileId = pushed.fileId ?? cachedDriveFileId;
+            via = "Google Cloud";
+          } else {
+            lastError = pushed.error;
+          }
+        } else {
+          lastError = pulled.error;
         }
       }
 
-      // 2. Push merged state back
-      const pushRes = await fetch(`${baseUrl}/v1/sync/state`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ account, state: merged }),
-      });
-      if (!pushRes.ok) {
-        return { ok: false, error: `Sync server HTTP ${pushRes.status}` };
+      // 2. Secondary: Custom Sync Server / PC LAN Host (if configured)
+      if (baseUrl) {
+        try {
+          const pullRes = await fetch(
+            `${baseUrl}/v1/sync/state?account=${encodeURIComponent(account)}`,
+            { method: "GET", headers: { Accept: "application/json" } },
+          );
+          if (pullRes.ok) {
+            const body = (await pullRes.json().catch(() => null)) as {
+              state?: AuralisAccountState | null;
+            } | null;
+            if (body?.state) {
+              merged = mergeAccountStates(merged, body.state);
+              saveAccountState(merged, account, false);
+            }
+          }
+          const pushRes = await fetch(`${baseUrl}/v1/sync/state`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ account, state: merged }),
+          });
+          if (pushRes.ok && !via) {
+            via = "Sync Server";
+          } else if (!pushRes.ok && !via) {
+            lastError = `Sync server HTTP ${pushRes.status}`;
+          }
+        } catch (err) {
+          if (!via) {
+            lastError = err instanceof Error ? err.message : "Sync server unreachable";
+          }
+        }
       }
 
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new Event("auralis:account-synced"));
+      if (via) {
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("auralis:account-synced"));
+        }
+        return { ok: true, via };
       }
-      return { ok: true };
+      return { ok: false, error: lastError || "Sync failed" };
     } catch (err) {
       return {
         ok: false,
@@ -338,15 +389,21 @@ export async function syncAccountNow(): Promise<{ ok: boolean; error?: string }>
 
 if (typeof window !== "undefined") {
   window.addEventListener("auth:changed", () => {
-    if (isLocalGuestSession(getAuthSession()) && getSyncServerUrl()) {
+    cachedDriveFileId = null;
+    if (isLocalGuestSession(getAuthSession()) && hasAnySyncTransport()) {
       void syncAccountNow();
     }
   });
   window.addEventListener("focus", () => {
-    if (isLocalGuestSession(getAuthSession()) && getSyncServerUrl()) {
+    if (isLocalGuestSession(getAuthSession()) && hasAnySyncTransport()) {
       void syncAccountNow();
     }
   });
+  window.setInterval(() => {
+    if (isLocalGuestSession(getAuthSession()) && hasAnySyncTransport()) {
+      void syncAccountNow();
+    }
+  }, 120_000);
 }
 
 function makeUuid(): string {

@@ -31,6 +31,8 @@ import java.util.concurrent.Executors;
 @CapacitorPlugin(name = "LocalAudioProxy")
 public class LocalAudioProxyPlugin extends Plugin {
 
+    private static final long CHUNK_SIZE = 1024L * 1024L; // 1 MB chunks to avoid googlevideo throttling
+
     private static class StreamEntry {
         final String url;
         final String userAgent;
@@ -45,21 +47,33 @@ public class LocalAudioProxyPlugin extends Plugin {
         }
     }
 
+    private static class ProbeResult {
+        final boolean ok;
+        final long totalLength;
+
+        ProbeResult(boolean ok, long totalLength) {
+            this.ok = ok;
+            this.totalLength = totalLength;
+        }
+    }
+
     private static class Profile {
         final String name;
         final String clientName;
         final String clientVersion;
         final String clientId;
         final String userAgent;
-        final String extraJson;
+        final String extraClientJson;
+        final String extraRootJson;
 
-        Profile(String name, String clientName, String clientVersion, String clientId, String userAgent, String extraJson) {
+        Profile(String name, String clientName, String clientVersion, String clientId, String userAgent, String extraClientJson, String extraRootJson) {
             this.name = name;
             this.clientName = clientName;
             this.clientVersion = clientVersion;
             this.clientId = clientId;
             this.userAgent = userAgent;
-            this.extraJson = extraJson;
+            this.extraClientJson = extraClientJson;
+            this.extraRootJson = extraRootJson;
         }
     }
 
@@ -70,7 +84,8 @@ public class LocalAudioProxyPlugin extends Plugin {
             "20.10.4",
             "5",
             "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
-            "\"osName\":\"iPhone\",\"osVersion\":\"18.3.2.22D82\",\"deviceMake\":\"Apple\",\"deviceModel\":\"iPhone16,2\""
+            "\"osName\":\"iPhone\",\"osVersion\":\"18.3.2.22D82\",\"deviceMake\":\"Apple\",\"deviceModel\":\"iPhone16,2\"",
+            ""
         ),
         new Profile(
             "ANDROID_VR",
@@ -78,7 +93,8 @@ public class LocalAudioProxyPlugin extends Plugin {
             "1.65.10",
             "28",
             "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
-            "\"osName\":\"Android\",\"osVersion\":\"12L\",\"deviceMake\":\"Oculus\",\"deviceModel\":\"Quest 3\",\"androidSdkVersion\":32"
+            "\"osName\":\"Android\",\"osVersion\":\"12L\",\"deviceMake\":\"Oculus\",\"deviceModel\":\"Quest 3\",\"androidSdkVersion\":32",
+            ""
         ),
         new Profile(
             "VISIONOS",
@@ -86,17 +102,29 @@ public class LocalAudioProxyPlugin extends Plugin {
             "1.02",
             "101",
             "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
-            "\"osName\":\"visionOS\",\"osVersion\":\"26.5.23O471\",\"deviceMake\":\"Apple\",\"deviceModel\":\"RealityDevice17,1\""
+            "\"osName\":\"visionOS\",\"osVersion\":\"26.5.23O471\",\"deviceMake\":\"Apple\",\"deviceModel\":\"RealityDevice17,1\"",
+            ""
+        ),
+        new Profile(
+            "TV_EMBED",
+            "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
+            "2.0",
+            "85",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "\"platform\":\"TV\"",
+            ",\"thirdParty\":{\"embedUrl\":\"https://www.youtube.com/\"}"
         )
     };
 
-    private static final int[] PREFERRED_ITAGS = new int[]{140, 139, 251, 250, 249};
+    private static final int[] PREFERRED_ITAGS = new int[]{140, 139, 251, 250, 249, 18};
 
     private final Map<String, StreamEntry> streams = new ConcurrentHashMap<>();
     private final ExecutorService resolvePool = Executors.newCachedThreadPool();
     private final ExecutorService proxyPool = Executors.newCachedThreadPool();
     private volatile ServerSocket serverSocket;
     private volatile int port = -1;
+    private volatile String cachedVisitorData = null;
+    private volatile long visitorFetchedAt = 0;
 
     @Override
     public void load() {
@@ -125,9 +153,45 @@ public class LocalAudioProxyPlugin extends Plugin {
         }
     }
 
+    private String getVisitorData() {
+        long now = System.currentTimeMillis();
+        if (cachedVisitorData != null && now - visitorFetchedAt < 30 * 60 * 1000L) {
+            return cachedVisitorData;
+        }
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL("https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false");
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(6000);
+            conn.setReadTimeout(6000);
+            conn.setRequestMethod("POST");
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/json");
+            conn.setRequestProperty("User-Agent", PROFILES[0].userAgent);
+            String body = "{\"context\":{\"client\":{\"clientName\":\"IOS\",\"clientVersion\":\"20.10.4\",\"hl\":\"en\",\"gl\":\"TH\"}}}";
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write(body.getBytes(StandardCharsets.UTF_8));
+            }
+            if (conn.getResponseCode() == 200) {
+                JSONObject json = new JSONObject(readAll(conn.getInputStream()));
+                JSONObject rc = json.optJSONObject("responseContext");
+                String vd = rc != null ? rc.optString("visitorData", "") : "";
+                if (!vd.isEmpty()) {
+                    cachedVisitorData = vd;
+                    visitorFetchedAt = now;
+                    return vd;
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+        return cachedVisitorData;
+    }
+
     private void handleProxyClient(Socket client) {
         try (Socket sock = client) {
-            sock.setSoTimeout(20000);
+            sock.setSoTimeout(30000);
             BufferedReader reader = new BufferedReader(new InputStreamReader(sock.getInputStream(), StandardCharsets.US_ASCII));
             String requestLine = reader.readLine();
             if (requestLine == null || requestLine.isEmpty()) return;
@@ -172,6 +236,84 @@ public class LocalAudioProxyPlugin extends Plugin {
                 return;
             }
 
+            // If we know contentLength, stream in unthrottled 1MB Range chunks!
+            if (entry.contentLength > 0) {
+                long totalLen = entry.contentLength;
+                long start = 0;
+                long end = totalLen - 1;
+                boolean isPartial = false;
+
+                if (rangeHeader != null && rangeHeader.startsWith("bytes=")) {
+                    isPartial = true;
+                    String spec = rangeHeader.substring(6).trim();
+                    int dash = spec.indexOf('-');
+                    if (dash >= 0) {
+                        String sStart = spec.substring(0, dash).trim();
+                        String sEnd = spec.substring(dash + 1).trim();
+                        if (!sStart.isEmpty()) start = Long.parseLong(sStart);
+                        if (!sEnd.isEmpty()) end = Long.parseLong(sEnd);
+                    }
+                    if (end >= totalLen) end = totalLen - 1;
+                    if (start < 0 || start > end) {
+                        out.write(("HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */" + totalLen + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                        out.flush();
+                        return;
+                    }
+                }
+
+                long respLen = end - start + 1;
+                StringBuilder headers = new StringBuilder();
+                headers.append(isPartial ? "HTTP/1.1 206 Partial Content\r\n" : "HTTP/1.1 200 OK\r\n");
+                headers.append("Access-Control-Allow-Origin: *\r\n");
+                headers.append("Access-Control-Expose-Headers: Content-Length, Content-Range, Accept-Ranges\r\n");
+                headers.append("Accept-Ranges: bytes\r\n");
+                headers.append("Content-Type: ").append(entry.mimeType).append("\r\n");
+                if (isPartial) {
+                    headers.append("Content-Range: bytes ").append(start).append("-").append(end).append("/").append(totalLen).append("\r\n");
+                }
+                headers.append("Content-Length: ").append(respLen).append("\r\n");
+                headers.append("Connection: close\r\n\r\n");
+                out.write(headers.toString().getBytes(StandardCharsets.US_ASCII));
+                out.flush();
+
+                if (!"HEAD".equalsIgnoreCase(method)) {
+                    long pos = start;
+                    byte[] buf = new byte[65536];
+                    while (pos <= end) {
+                        long chunkEnd = Math.min(end, pos + CHUNK_SIZE - 1);
+                        HttpURLConnection conn = (HttpURLConnection) new URL(entry.url).openConnection();
+                        conn.setInstanceFollowRedirects(true);
+                        conn.setConnectTimeout(15000);
+                        conn.setReadTimeout(20000);
+                        conn.setRequestMethod("GET");
+                        conn.setRequestProperty("User-Agent", entry.userAgent);
+                        conn.setRequestProperty("Accept", "*/*");
+                        conn.setRequestProperty("Accept-Encoding", "identity");
+                        conn.setRequestProperty("Range", "bytes=" + pos + "-" + chunkEnd);
+                        int code = conn.getResponseCode();
+                        if (code != 200 && code != 206) {
+                            conn.disconnect();
+                            break;
+                        }
+                        try (InputStream in = new BufferedInputStream(conn.getInputStream(), 65536)) {
+                            int n;
+                            while ((n = in.read(buf)) != -1) {
+                                out.write(buf, 0, n);
+                                pos += n;
+                            }
+                            out.flush();
+                        } finally {
+                            conn.disconnect();
+                        }
+                        if (pos <= chunkEnd) {
+                            break;
+                        }
+                    }
+                }
+                return;
+            }
+
+            // Fallback passthrough when contentLength is unknown (e.g. SoundCloud)
             HttpURLConnection conn = (HttpURLConnection) new URL(entry.url).openConnection();
             conn.setInstanceFollowRedirects(true);
             conn.setConnectTimeout(15000);
@@ -219,7 +361,7 @@ public class LocalAudioProxyPlugin extends Plugin {
             }
             conn.disconnect();
         } catch (Exception ignored) {
-            // Client aborted seek / closed socket
+            // Client closed / seeked
         }
     }
 
@@ -233,7 +375,7 @@ public class LocalAudioProxyPlugin extends Plugin {
         return baos.toString("UTF-8");
     }
 
-    private boolean probeStream(String url, String userAgent) {
+    private ProbeResult probeStream(String url, String userAgent) {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(url).openConnection();
@@ -242,14 +384,75 @@ public class LocalAudioProxyPlugin extends Plugin {
             conn.setReadTimeout(8000);
             conn.setRequestMethod("GET");
             conn.setRequestProperty("User-Agent", userAgent);
+            conn.setRequestProperty("Accept-Encoding", "identity");
             conn.setRequestProperty("Range", "bytes=0-1024");
             int code = conn.getResponseCode();
-            return code == 200 || code == 206;
+            if (code == 200 || code == 206) {
+                long total = -1;
+                String cr = conn.getHeaderField("Content-Range");
+                if (cr != null && cr.contains("/")) {
+                    try {
+                        total = Long.parseLong(cr.substring(cr.lastIndexOf('/') + 1).trim());
+                    } catch (Exception ignored) {}
+                }
+                if (total <= 0 && code == 200) {
+                    total = conn.getContentLengthLong();
+                }
+                return new ProbeResult(true, total);
+            }
+            return new ProbeResult(false, -1);
         } catch (Exception e) {
-            return false;
+            return new ProbeResult(false, -1);
         } finally {
             if (conn != null) conn.disconnect();
         }
+    }
+
+    private JSONObject pickBestFormat(JSONObject streamingData) {
+        JSONArray adaptive = streamingData.optJSONArray("adaptiveFormats");
+        JSONArray progressive = streamingData.optJSONArray("formats");
+
+        for (int wantedItag : PREFERRED_ITAGS) {
+            JSONArray[] pools = new JSONArray[]{adaptive, progressive};
+            for (JSONArray pool : pools) {
+                if (pool == null) continue;
+                for (int i = 0; i < pool.length(); i++) {
+                    JSONObject f = pool.optJSONObject(i);
+                    if (f == null) continue;
+                    String fUrl = f.optString("url", "");
+                    if (!fUrl.isEmpty() && f.optInt("itag", -1) == wantedItag) {
+                        return f;
+                    }
+                }
+            }
+        }
+
+        JSONObject best = null;
+        int bestBitrate = -1;
+        if (adaptive != null) {
+            for (int i = 0; i < adaptive.length(); i++) {
+                JSONObject f = adaptive.optJSONObject(i);
+                if (f == null) continue;
+                String mime = f.optString("mimeType", "");
+                String fUrl = f.optString("url", "");
+                int br = f.optInt("bitrate", 0);
+                if (mime.startsWith("audio/") && !fUrl.isEmpty() && br > bestBitrate) {
+                    bestBitrate = br;
+                    best = f;
+                }
+            }
+        }
+        if (best != null) return best;
+
+        if (progressive != null) {
+            for (int i = 0; i < progressive.length(); i++) {
+                JSONObject f = progressive.optJSONObject(i);
+                if (f == null) continue;
+                String fUrl = f.optString("url", "");
+                if (!fUrl.isEmpty()) return f;
+            }
+        }
+        return null;
     }
 
     @PluginMethod
@@ -262,6 +465,7 @@ public class LocalAudioProxyPlugin extends Plugin {
         startProxyServer();
 
         resolvePool.execute(() -> {
+            String visitorData = getVisitorData();
             StringBuilder errors = new StringBuilder();
             for (Profile p : PROFILES) {
                 HttpURLConnection conn = null;
@@ -277,10 +481,17 @@ public class LocalAudioProxyPlugin extends Plugin {
                     conn.setRequestProperty("X-YouTube-Client-Name", p.clientId);
                     conn.setRequestProperty("X-YouTube-Client-Version", p.clientVersion);
                     conn.setRequestProperty("Origin", "https://www.youtube.com");
+                    if (visitorData != null && !visitorData.isEmpty()) {
+                        conn.setRequestProperty("X-Goog-Visitor-Id", visitorData);
+                    }
 
+                    String vdJson = (visitorData != null && !visitorData.isEmpty())
+                        ? ",\"visitorData\":\"" + visitorData + "\""
+                        : "";
                     String body = "{\"videoId\":\"" + videoId + "\",\"contentCheckOk\":true,\"racyCheckOk\":true," +
                         "\"context\":{\"client\":{\"clientName\":\"" + p.clientName + "\",\"clientVersion\":\"" + p.clientVersion +
-                        "\",\"hl\":\"en\",\"gl\":\"TH\",\"userAgent\":\"" + p.userAgent + "\"," + p.extraJson + "}}}";
+                        "\",\"hl\":\"en\",\"gl\":\"TH\",\"userAgent\":\"" + p.userAgent + "\"," + p.extraClientJson + vdJson + "}" +
+                        p.extraRootJson + "}}";
                     try (OutputStream os = conn.getOutputStream()) {
                         os.write(body.getBytes(StandardCharsets.UTF_8));
                     }
@@ -301,56 +512,27 @@ public class LocalAudioProxyPlugin extends Plugin {
                     }
 
                     JSONObject streamingData = json.optJSONObject("streamingData");
-                    JSONArray adaptive = streamingData != null ? streamingData.optJSONArray("adaptiveFormats") : null;
-                    if (adaptive == null) {
-                        errors.append(p.name).append(":no_formats; ");
+                    if (streamingData == null) {
+                        errors.append(p.name).append(":no_streamingData; ");
                         continue;
                     }
 
-                    JSONObject chosen = null;
-                    for (int wantedItag : PREFERRED_ITAGS) {
-                        for (int i = 0; i < adaptive.length(); i++) {
-                            JSONObject f = adaptive.optJSONObject(i);
-                            if (f == null) continue;
-                            String mime = f.optString("mimeType", "");
-                            String fUrl = f.optString("url", "");
-                            if (mime.startsWith("audio/") && !fUrl.isEmpty() && f.optInt("itag", -1) == wantedItag) {
-                                chosen = f;
-                                break;
-                            }
-                        }
-                        if (chosen != null) break;
-                    }
-
-                    if (chosen == null) {
-                        int bestBitrate = -1;
-                        for (int i = 0; i < adaptive.length(); i++) {
-                            JSONObject f = adaptive.optJSONObject(i);
-                            if (f == null) continue;
-                            String mime = f.optString("mimeType", "");
-                            String fUrl = f.optString("url", "");
-                            int br = f.optInt("bitrate", 0);
-                            if (mime.startsWith("audio/") && !fUrl.isEmpty() && br > bestBitrate) {
-                                bestBitrate = br;
-                                chosen = f;
-                            }
-                        }
-                    }
-
+                    JSONObject chosen = pickBestFormat(streamingData);
                     if (chosen == null) {
                         errors.append(p.name).append(":no_direct_audio; ");
                         continue;
                     }
 
                     String streamUrl = chosen.optString("url", "");
-                    if (!probeStream(streamUrl, p.userAgent)) {
+                    ProbeResult probe = probeStream(streamUrl, p.userAgent);
+                    if (!probe.ok) {
                         errors.append(p.name).append(":probe_refused; ");
                         continue;
                     }
 
                     String fullMime = chosen.optString("mimeType", "audio/mp4");
                     String mimeType = fullMime.split(";")[0].trim();
-                    long contentLength = chosen.optLong("contentLength", -1);
+                    long contentLength = probe.totalLength > 0 ? probe.totalLength : chosen.optLong("contentLength", -1);
                     int bitrate = chosen.optInt("bitrate", 128000);
                     int itag = chosen.optInt("itag", 140);
 

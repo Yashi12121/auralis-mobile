@@ -1504,9 +1504,11 @@ class PlayerEngine {
       );
     else
       showToast(translate("player.track_unavailable_title"), "error", {
-        description: track.artists
-          ? `${track.title} — ${track.artists}`
-          : track.title,
+        description: info.message
+          ? `${track.title} (${info.message.slice(0, 90)})`
+          : track.artists
+            ? `${track.title} — ${track.artists}`
+            : track.title,
       });
     void this.skipNext(false);
   }

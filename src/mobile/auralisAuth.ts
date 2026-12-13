@@ -6,6 +6,7 @@ import {
   type AuthTokens,
   type AuthUser,
 } from "@/shared/api";
+import { saveGoogleSyncAuth } from "@/shared/api/googleDriveSync";
 import {
   rustHashPassword,
   rustPkceChallenge,
@@ -519,11 +520,15 @@ export async function auralisSignInWithOwnProvider(
     authUrl.searchParams.set("client_id", clientId);
     authUrl.searchParams.set("redirect_uri", redirectUri);
     authUrl.searchParams.set("response_type", "code");
-    authUrl.searchParams.set("scope", "openid email profile");
+    authUrl.searchParams.set(
+      "scope",
+      "openid email profile https://www.googleapis.com/auth/drive.appdata",
+    );
+    authUrl.searchParams.set("access_type", "offline");
     authUrl.searchParams.set("code_challenge", challenge);
     authUrl.searchParams.set("code_challenge_method", "S256");
     authUrl.searchParams.set("state", state);
-    authUrl.searchParams.set("prompt", "select_account");
+    authUrl.searchParams.set("prompt", "consent select_account");
 
     const code = await waitForAndroidOAuthCode(
       authUrl.toString(),
@@ -545,9 +550,12 @@ export async function auralisSignInWithOwnProvider(
     if (!tokenRes.ok) {
       throw new Error(`Google token exchange failed (${tokenRes.status})`);
     }
-    const { access_token } = (await tokenRes.json()) as {
+    const tokenJson = (await tokenRes.json()) as {
       access_token?: string;
+      refresh_token?: string;
+      expires_in?: number;
     };
+    const access_token = tokenJson.access_token;
     if (!access_token) throw new Error("Missing Google access token");
 
     const profileRes = await fetch(
@@ -560,10 +568,20 @@ export async function auralisSignInWithOwnProvider(
       name?: string;
       picture?: string;
     };
+    const userEmail = (
+      profile.email || `${profile.sub}@google.auralis.app`
+    ).toLowerCase();
+    saveGoogleSyncAuth({
+      email: userEmail,
+      accessToken: access_token,
+      refreshToken: tokenJson.refresh_token || "",
+      expiresAt: Date.now() + (Number(tokenJson.expires_in) || 3500) * 1000,
+      clientId,
+    });
     return upsertLocalOAuthAccount(
       "google",
       profile.sub,
-      profile.email || `${profile.sub}@google.auralis.app`,
+      userEmail,
       profile.name || "Auralis User",
       profile.picture || null,
     );
