@@ -810,10 +810,14 @@ export default function AppFrame({ children }: AppFrameProps) {
   return (
     <div
       ref={appFrameRef}
-      className={`app-shell-enter relative flex flex-col h-full w-full overflow-hidden p-1.5 gap-1.5 ${
+      className={`app-shell-enter relative flex flex-col h-full w-full overflow-hidden p-0 md:p-1.5 gap-0 md:gap-1.5 ${
         isFullscreenPlayer ? "bg-black" : "bg-bg-canvas"
-      } ${isEdgeToEdge ? "rounded-none" : "rounded-item"}`}
-      style={isEdgeToEdge ? undefined : { clipPath: "inset(0 round 12px)" }}
+      } ${isEdgeToEdge ? "rounded-none" : "rounded-none md:rounded-item"}`}
+      style={
+        isEdgeToEdge || (typeof window !== "undefined" && window.innerWidth < 768)
+          ? undefined
+          : { clipPath: "inset(0 round 12px)" }
+      }
       onScroll={(e) => {
         if (e.currentTarget.scrollLeft !== 0) e.currentTarget.scrollLeft = 0;
         if (e.currentTarget.scrollTop !== 0) e.currentTarget.scrollTop = 0;
@@ -837,11 +841,11 @@ export default function AppFrame({ children }: AppFrameProps) {
 
         <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full relative gap-1 overflow-hidden">
           {!isFullscreenPlayer && pathname !== "/" && pathname !== "/library" && (
-            <div className="md:hidden shrink-0 flex items-center h-[42px] px-[10px] z-[45]">
+            <div className="md:hidden shrink-0 flex items-center h-[46px] px-[12px] pt-[4px] z-[45] bg-bg-primary">
               <button
                 type="button"
                 onClick={() => navigate(-1)}
-                className="inline-flex items-center gap-[6px] h-[34px] px-[10px] rounded-full border-0 bg-fill text-[13px] font-[500] text-text-primary cursor-pointer active:scale-95 transition-transform"
+                className="inline-flex items-center gap-[6px] h-[34px] px-[12px] rounded-full border-0 bg-fill text-[13px] font-[500] text-text-primary cursor-pointer active:scale-95 transition-transform"
               >
                 <ArrowLeftLine size={16} />
                 <span>Back</span>
@@ -873,16 +877,16 @@ export default function AppFrame({ children }: AppFrameProps) {
             <motion.main
               initial={false}
               animate={{
-                clipPath: isRightDrawerOpen
-                  ? `inset(0px ${RIGHT_DRAWER_WIDTH + SHELL_EDGE_GAP}px 0px 0px round 14px)`
-                  : "none",
+                clipPath:
+                  isRightDrawerOpen &&
+                  (typeof window === "undefined" || window.innerWidth >= 768)
+                    ? `inset(0px ${RIGHT_DRAWER_WIDTH + SHELL_EDGE_GAP}px 0px 0px round 14px)`
+                    : "none",
               }}
               transition={RIGHT_DRAWER_TRANSITION}
               className={cn(
-                // the header only sits on the right now, so pages start at the top:
-                // with their own 8px the hero lines up with the sidebar logo (16px)
                 "flex-1 min-w-0 flex flex-col relative h-full overflow-hidden bg-bg-primary [--page-inset-top:8px]",
-                "rounded-[14px]",
+                "rounded-none md:rounded-[14px]",
                 "[--page-inset-bottom:0px] [--floating-inset-bottom:0px]",
               )}
             >

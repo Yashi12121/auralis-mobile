@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { PlayFill } from "@mingcute/react";
 import PopularTracksSection from "./PopularTracksSection";
 import DailyMixesSection from "./DailyMixesSection";
 import MyWaveHero, { MyWaveBackdrop } from "./MyWaveHero";
@@ -13,7 +14,11 @@ import { useTranslation } from "@/languages";
 import Button from "@/shared/ui/Button";
 import { useHomeBackdrop } from "../hooks/useHomeBackdrop";
 import { getAuthSession, isLocalGuestSession } from "@/shared/api";
+import { useAuthStore } from "@/features/auth";
+import { playerEngine } from "@/features/player";
+import { requestOpenProfile } from "@/shared/utils/openProfile";
 import { useAuralisFastFeed } from "@/mobile/useAuralisFastFeed";
+import logo from "@/assets/logo.svg";
 
 export default function HomePage() {
   const [attempt, setAttempt] = useState(0);
@@ -26,18 +31,76 @@ export default function HomePage() {
 
 function AuralisFastHome() {
   const { t } = useTranslation();
+  const user = useAuthStore((s) => s.user);
   const { data } = useAuralisFastFeed(true);
   const { data: recentlyPlayed } = useRecentlyPlayed(20);
 
+  const playWave = () => {
+    const queue = data.allPlayableTracks;
+    if (queue.length > 0) {
+      void playerEngine.playShuffled(queue, "My Wave", queue[0]?.coverUrl);
+    }
+  };
+
   return (
-    <div className="relative h-full w-full overflow-y-auto overflow-x-hidden bg-transparent pt-[10px] pb-[16px]">
+    <div className="relative h-full w-full overflow-y-auto overflow-x-hidden bg-transparent pt-[6px] pb-[16px]">
       <MyWaveBackdrop />
       <div className="relative z-1 w-full pb-[16px]">
+        {/* Mobile top header bar (PC-style brand + user profile pill) */}
+        <div className="md:hidden flex items-center justify-between px-[14px] pt-[6px] pb-[12px]">
+          <div className="flex items-center gap-[9px]">
+            <img
+              src={logo}
+              alt="Auralis"
+              width={26}
+              height={26}
+              draggable={false}
+              className="theme-logo h-[26px] w-[26px] object-contain select-none"
+            />
+            <span className="font-montserrat text-[18px] font-[700] tracking-[-0.02em] text-text-primary">
+              Auralis
+            </span>
+          </div>
+
+          <div className="flex items-center gap-[8px]">
+            <button
+              type="button"
+              onClick={playWave}
+              className="inline-flex h-[32px] items-center gap-[6px] rounded-full border-0 bg-[var(--accent)] px-[12px] text-[12.5px] font-[600] text-white cursor-pointer active:scale-95 transition-transform"
+            >
+              <PlayFill size={14} />
+              <span>My Wave</span>
+            </button>
+            {user && (
+              <button
+                type="button"
+                onClick={() => requestOpenProfile(user.username || user.id)}
+                className="flex h-[32px] w-[32px] items-center justify-center overflow-hidden rounded-full border border-white/15 bg-fill p-0 cursor-pointer"
+                aria-label="Profile"
+              >
+                {user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.displayName || "Profile"}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="text-[12px] font-[600] text-text-primary">
+                    {(user.displayName || user.username || "A")
+                      .slice(0, 1)
+                      .toUpperCase()}
+                  </span>
+                )}
+              </button>
+            )}
+          </div>
+        </div>
+
         {data.popularHits.length > 0 && (
           <PopularTracksSection
             title="Popular Hits"
             items={data.popularHits}
-            headingMarginTop="mt-[6px]"
+            headingMarginTop="mt-[4px]"
           />
         )}
 
@@ -45,7 +108,7 @@ function AuralisFastHome() {
           <PopularTracksSection
             title={t("home.popularAlbums") || "Popular Albums"}
             items={data.popularAlbums}
-            headingMarginTop="mt-[22px]"
+            headingMarginTop="mt-[20px]"
           />
         )}
 
@@ -53,7 +116,7 @@ function AuralisFastHome() {
           <PopularTracksSection
             title="Thailand Top Hits"
             items={data.thailandTopHits}
-            headingMarginTop="mt-[22px]"
+            headingMarginTop="mt-[20px]"
           />
         )}
 
@@ -61,7 +124,7 @@ function AuralisFastHome() {
           <PopularTracksSection
             title={t("home.jumpBackIn") || "Jump Back In"}
             items={recentlyPlayed}
-            headingMarginTop="mt-[22px]"
+            headingMarginTop="mt-[20px]"
           />
         )}
       </div>

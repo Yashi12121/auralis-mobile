@@ -1,5 +1,9 @@
 package com.auralis.mobile;
 
+import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
+
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -12,38 +16,51 @@ import org.json.JSONObject;
 import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 @CapacitorPlugin(name = "LocalAudioProxy")
 public class LocalAudioProxyPlugin extends Plugin {
 
-    private static final long CHUNK_SIZE = 1024L * 1024L; // 1 MB chunks to avoid googlevideo throttling
+    private static final long CHUNK_SIZE = 1024L * 1024L; // 1 MB chunks to bypass googlevideo throttling
 
     private static class StreamEntry {
         final String url;
         final String userAgent;
         final String mimeType;
         final long contentLength;
+        final File bufferFile;
+        final AtomicLong bufferedBytes = new AtomicLong(0);
+        final AtomicBoolean downloadDone = new AtomicBoolean(false);
+        final AtomicBoolean downloadFailed = new AtomicBoolean(false);
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
 
-        StreamEntry(String url, String userAgent, String mimeType, long contentLength) {
+        StreamEntry(String url, String userAgent, String mimeType, long contentLength, File bufferFile) {
             this.url = url;
             this.userAgent = userAgent;
             this.mimeType = mimeType;
             this.contentLength = contentLength;
+            this.bufferFile = bufferFile;
         }
     }
 
@@ -119,8 +136,10 @@ public class LocalAudioProxyPlugin extends Plugin {
     private static final int[] PREFERRED_ITAGS = new int[]{140, 139, 251, 250, 249, 18};
 
     private final Map<String, StreamEntry> streams = new ConcurrentHashMap<>();
+    private final Deque<String> tokenOrder = new ArrayDeque<>();
     private final ExecutorService resolvePool = Executors.newCachedThreadPool();
     private final ExecutorService proxyPool = Executors.newCachedThreadPool();
+    private final ExecutorService bufferPool = Executors.newFixedThreadPool(2);
     private volatile ServerSocket serverSocket;
     private volatile int port = -1;
     private volatile String cachedVisitorData = null;
@@ -129,6 +148,91 @@ public class LocalAudioProxyPlugin extends Plugin {
     @Override
     public void load() {
         startProxyServer();
+        cleanupOldCacheFiles();
+    }
+
+    private void cleanupOldCacheFiles() {
+        try {
+            Context ctx = getContext();
+            if (ctx == null) return;
+            File[] files = ctx.getCacheDir().listFiles();
+            if (files == null) return;
+            for (File f : files) {
+                if (f.getName().startsWith("auralis_buf_")) {
+                    //noinspection ResultOfMethodCallIgnored
+                    f.delete();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private synchronized void registerStream(String token, StreamEntry entry) {
+        streams.put(token, entry);
+        tokenOrder.addLast(token);
+        while (tokenOrder.size() > 4) {
+            String oldest = tokenOrder.pollFirst();
+            if (oldest != null) {
+                StreamEntry removed = streams.remove(oldest);
+                if (removed != null) {
+                    removed.cancelled.set(true);
+                    if (removed.bufferFile != null && removed.bufferFile.exists()) {
+                        //noinspection ResultOfMethodCallIgnored
+                        removed.bufferFile.delete();
+                    }
+                }
+            }
+        }
+    }
+
+    private void startBackgroundPrebuffer(StreamEntry entry) {
+        if (entry.bufferFile == null || entry.contentLength <= 0 || entry.contentLength > 45L * 1024L * 1024L) {
+            entry.downloadFailed.set(true);
+            return;
+        }
+        bufferPool.execute(() -> {
+            long pos = 0;
+            byte[] buf = new byte[65536];
+            try (FileOutputStream fos = new FileOutputStream(entry.bufferFile)) {
+                while (pos < entry.contentLength && !entry.cancelled.get()) {
+                    long chunkEnd = Math.min(entry.contentLength - 1, pos + CHUNK_SIZE - 1);
+                    HttpURLConnection conn = null;
+                    try {
+                        conn = (HttpURLConnection) new URL(entry.url).openConnection();
+                        conn.setInstanceFollowRedirects(true);
+                        conn.setConnectTimeout(12000);
+                        conn.setReadTimeout(20000);
+                        conn.setRequestMethod("GET");
+                        conn.setRequestProperty("User-Agent", entry.userAgent);
+                        conn.setRequestProperty("Accept", "*/*");
+                        conn.setRequestProperty("Accept-Encoding", "identity");
+                        conn.setRequestProperty("Range", "bytes=" + pos + "-" + chunkEnd);
+                        int code = conn.getResponseCode();
+                        if (code != 200 && code != 206) {
+                            entry.downloadFailed.set(true);
+                            return;
+                        }
+                        try (InputStream in = new BufferedInputStream(conn.getInputStream(), 65536)) {
+                            int n;
+                            while (!entry.cancelled.get() && (n = in.read(buf)) != -1) {
+                                fos.write(buf, 0, n);
+                                pos += n;
+                                entry.bufferedBytes.set(pos);
+                            }
+                            fos.flush();
+                        }
+                    } finally {
+                        if (conn != null) conn.disconnect();
+                    }
+                    if (pos <= chunkEnd) {
+                        break;
+                    }
+                }
+                entry.downloadDone.set(true);
+            } catch (Exception e) {
+                entry.downloadFailed.set(true);
+            }
+        });
     }
 
     private synchronized void startProxyServer() {
@@ -236,7 +340,6 @@ public class LocalAudioProxyPlugin extends Plugin {
                 return;
             }
 
-            // If we know contentLength, stream in unthrottled 1MB Range chunks!
             if (entry.contentLength > 0) {
                 long totalLen = entry.contentLength;
                 long start = 0;
@@ -276,44 +379,79 @@ public class LocalAudioProxyPlugin extends Plugin {
                 out.write(headers.toString().getBytes(StandardCharsets.US_ASCII));
                 out.flush();
 
-                if (!"HEAD".equalsIgnoreCase(method)) {
+                if ("HEAD".equalsIgnoreCase(method)) return;
+
+                // Fast path: serve from local pre-buffer file (zero stutter when screen off / seeking!)
+                if (entry.bufferFile != null && !entry.downloadFailed.get()) {
                     long pos = start;
                     byte[] buf = new byte[65536];
-                    while (pos <= end) {
-                        long chunkEnd = Math.min(end, pos + CHUNK_SIZE - 1);
-                        HttpURLConnection conn = (HttpURLConnection) new URL(entry.url).openConnection();
-                        conn.setInstanceFollowRedirects(true);
-                        conn.setConnectTimeout(15000);
-                        conn.setReadTimeout(20000);
-                        conn.setRequestMethod("GET");
-                        conn.setRequestProperty("User-Agent", entry.userAgent);
-                        conn.setRequestProperty("Accept", "*/*");
-                        conn.setRequestProperty("Accept-Encoding", "identity");
-                        conn.setRequestProperty("Range", "bytes=" + pos + "-" + chunkEnd);
-                        int code = conn.getResponseCode();
-                        if (code != 200 && code != 206) {
-                            conn.disconnect();
-                            break;
-                        }
-                        try (InputStream in = new BufferedInputStream(conn.getInputStream(), 65536)) {
-                            int n;
-                            while ((n = in.read(buf)) != -1) {
-                                out.write(buf, 0, n);
-                                pos += n;
+                    // Wait briefly for bufferFile creation
+                    int waitInit = 0;
+                    while (!entry.bufferFile.exists() && !entry.downloadFailed.get() && waitInit < 50) {
+                        Thread.sleep(20);
+                        waitInit++;
+                    }
+                    if (entry.bufferFile.exists()) {
+                        try (RandomAccessFile raf = new RandomAccessFile(entry.bufferFile, "r")) {
+                            while (pos <= end) {
+                                long avail = entry.bufferedBytes.get();
+                                if (pos < avail) {
+                                    long toRead = Math.min(buf.length, Math.min(avail - pos, end - pos + 1));
+                                    raf.seek(pos);
+                                    int n = raf.read(buf, 0, (int) toRead);
+                                    if (n > 0) {
+                                        out.write(buf, 0, n);
+                                        pos += n;
+                                    }
+                                } else if (entry.downloadDone.get() || entry.downloadFailed.get() || entry.cancelled.get()) {
+                                    break;
+                                } else {
+                                    Thread.sleep(20);
+                                }
                             }
                             out.flush();
-                        } finally {
-                            conn.disconnect();
                         }
-                        if (pos <= chunkEnd) {
-                            break;
-                        }
+                        if (pos > end) return;
                     }
+                    // If pre-buffer didn't finish the tail, fall through for remaining bytes
+                    start = pos;
+                }
+
+                // Fallback direct 1MB Range chunks
+                long pos = start;
+                byte[] buf = new byte[65536];
+                while (pos <= end) {
+                    long chunkEnd = Math.min(end, pos + CHUNK_SIZE - 1);
+                    HttpURLConnection conn = (HttpURLConnection) new URL(entry.url).openConnection();
+                    conn.setInstanceFollowRedirects(true);
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(20000);
+                    conn.setRequestMethod("GET");
+                    conn.setRequestProperty("User-Agent", entry.userAgent);
+                    conn.setRequestProperty("Accept", "*/*");
+                    conn.setRequestProperty("Accept-Encoding", "identity");
+                    conn.setRequestProperty("Range", "bytes=" + pos + "-" + chunkEnd);
+                    int code = conn.getResponseCode();
+                    if (code != 200 && code != 206) {
+                        conn.disconnect();
+                        break;
+                    }
+                    try (InputStream in = new BufferedInputStream(conn.getInputStream(), 65536)) {
+                        int n;
+                        while ((n = in.read(buf)) != -1) {
+                            out.write(buf, 0, n);
+                            pos += n;
+                        }
+                        out.flush();
+                    } finally {
+                        conn.disconnect();
+                    }
+                    if (pos <= chunkEnd) break;
                 }
                 return;
             }
 
-            // Fallback passthrough when contentLength is unknown (e.g. SoundCloud)
+            // Passthrough for unknown contentLength (e.g. SoundCloud)
             HttpURLConnection conn = (HttpURLConnection) new URL(entry.url).openConnection();
             conn.setInstanceFollowRedirects(true);
             conn.setConnectTimeout(15000);
@@ -361,7 +499,6 @@ public class LocalAudioProxyPlugin extends Plugin {
             }
             conn.disconnect();
         } catch (Exception ignored) {
-            // Client closed / seeked
         }
     }
 
@@ -456,6 +593,36 @@ public class LocalAudioProxyPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setPlaybackState(PluginCall call) {
+        boolean playing = call.getBoolean("playing", false);
+        String title = call.getString("title", "Auralis");
+        String artist = call.getString("artist", "");
+        Context ctx = getContext();
+        if (ctx == null) {
+            call.resolve();
+            return;
+        }
+        try {
+            Intent intent = new Intent(ctx, AudioForegroundService.class);
+            if (playing) {
+                intent.setAction(AudioForegroundService.ACTION_START);
+                intent.putExtra(AudioForegroundService.EXTRA_TITLE, title);
+                intent.putExtra(AudioForegroundService.EXTRA_ARTIST, artist);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    ctx.startForegroundService(intent);
+                } else {
+                    ctx.startService(intent);
+                }
+            } else {
+                intent.setAction(AudioForegroundService.ACTION_STOP);
+                ctx.startService(intent);
+            }
+        } catch (Exception ignored) {
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
     public void resolveAudio(PluginCall call) {
         String videoId = call.getString("videoId");
         if (videoId == null || videoId.isEmpty()) {
@@ -536,11 +703,13 @@ public class LocalAudioProxyPlugin extends Plugin {
                     int bitrate = chosen.optInt("bitrate", 128000);
                     int itag = chosen.optInt("itag", 140);
 
-                    if (streams.size() > 64) {
-                        streams.clear();
-                    }
                     String token = UUID.randomUUID().toString().replace("-", "");
-                    streams.put(token, new StreamEntry(streamUrl, p.userAgent, mimeType, contentLength));
+                    File bufFile = getContext() != null
+                        ? new File(getContext().getCacheDir(), "auralis_buf_" + token + ".bin")
+                        : null;
+                    StreamEntry entry = new StreamEntry(streamUrl, p.userAgent, mimeType, contentLength, bufFile);
+                    registerStream(token, entry);
+                    startBackgroundPrebuffer(entry);
 
                     JSObject result = new JSObject();
                     result.put("url", "http://127.0.0.1:" + port + "/stream?t=" + token);
@@ -572,11 +741,8 @@ public class LocalAudioProxyPlugin extends Plugin {
             return;
         }
         startProxyServer();
-        if (streams.size() > 64) {
-            streams.clear();
-        }
         String token = UUID.randomUUID().toString().replace("-", "");
-        streams.put(token, new StreamEntry(rawUrl, userAgent, mimeType, -1));
+        registerStream(token, new StreamEntry(rawUrl, userAgent, mimeType, -1, null));
         JSObject result = new JSObject();
         result.put("url", "http://127.0.0.1:" + port + "/stream?t=" + token);
         call.resolve(result);

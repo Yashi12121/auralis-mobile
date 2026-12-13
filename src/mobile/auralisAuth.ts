@@ -148,7 +148,7 @@ async function buildSignedSession(account: StoredAccount): Promise<AuthTokens> {
 
   return {
     accessToken: `${LOCAL_GUEST_TOKEN}.${sig}`,
-    refreshToken: "",
+    refreshToken: `auralis-local-refresh.${sig}`,
     accessTokenExpiresAt: "2099-01-01T00:00:00.000Z",
     user,
   } as unknown as AuthTokens;

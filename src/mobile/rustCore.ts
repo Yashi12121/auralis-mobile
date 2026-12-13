@@ -47,6 +47,14 @@ interface AuralisRustExports {
     count: number,
     currentMs: number,
   ) => number;
+  auralis_set_lyric_timings: (timesPtr: number, count: number) => number;
+  auralis_query_lyric_index: (currentMs: number) => number;
+  auralis_shuffle_indices: (
+    outPtr: number,
+    len: number,
+    seedLo: number,
+    seedHi: number,
+  ) => number;
   memory: WebAssembly.Memory;
 }
 
@@ -54,6 +62,7 @@ const enc = new TextEncoder();
 const dec = new TextDecoder("utf-8");
 
 let exportsPromise: Promise<AuralisRustExports> | null = null;
+let readyCore: AuralisRustExports | null = null;
 
 function decodeBase64(b64: string): Uint8Array {
   const bin = atob(b64);
@@ -68,9 +77,17 @@ function getCore(): Promise<AuralisRustExports> {
     exportsPromise = WebAssembly.instantiate(
       wasmBytes.buffer as ArrayBuffer,
       {},
-    ).then((res) => res.instance.exports as unknown as AuralisRustExports);
+    ).then((res) => {
+      readyCore = res.instance.exports as unknown as AuralisRustExports;
+      return readyCore;
+    });
   }
   return exportsPromise;
+}
+
+// Eagerly warm Rust WASM core so synchronous hot-path calls (shuffle, lyrics, fuzzy) run at native speed
+if (typeof window !== "undefined") {
+  void getCore().catch(() => {});
 }
 
 function allocStr(core: AuralisRustExports, value: string) {
@@ -233,6 +250,60 @@ export async function rustFindLyricIndex(
       timestampsMs.length,
       currentMs | 0,
     );
+  } finally {
+    core.auralis_dealloc(ptr, byteLen);
+  }
+}
+
+export function rustSetLyricTimingsSync(timestampsMs: number[]): void {
+  const core = readyCore;
+  if (!core) return;
+  if (timestampsMs.length === 0) {
+    core.auralis_set_lyric_timings(0, 0);
+    return;
+  }
+  const byteLen = timestampsMs.length * 4;
+  const ptr = core.auralis_alloc(byteLen);
+  try {
+    const view = new Int32Array(core.memory.buffer, ptr, timestampsMs.length);
+    for (let i = 0; i < timestampsMs.length; i++) {
+      view[i] = timestampsMs[i] | 0;
+    }
+    core.auralis_set_lyric_timings(ptr, timestampsMs.length);
+  } finally {
+    core.auralis_dealloc(ptr, byteLen);
+  }
+}
+
+export function rustQueryLyricIndexSync(currentMs: number): number | null {
+  if (!readyCore) return null;
+  return readyCore.auralis_query_lyric_index(currentMs | 0);
+}
+
+export function rustShuffleArraySync<T>(items: readonly T[]): T[] {
+  const len = items.length;
+  if (len <= 1) return [...items];
+  const core = readyCore;
+  if (!core) {
+    const out = [...items];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+  const byteLen = len * 4;
+  const ptr = core.auralis_alloc(byteLen);
+  try {
+    const seedLo = (Math.random() * 0xffffffff) >>> 0;
+    const seedHi = (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;
+    core.auralis_shuffle_indices(ptr, len, seedLo, seedHi);
+    const view = new Uint32Array(core.memory.buffer, ptr, len);
+    const out = new Array<T>(len);
+    for (let i = 0; i < len; i++) {
+      out[i] = items[view[i]!]!;
+    }
+    return out;
   } finally {
     core.auralis_dealloc(ptr, byteLen);
   }

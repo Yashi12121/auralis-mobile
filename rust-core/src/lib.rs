@@ -9,6 +9,7 @@ use std::alloc::{alloc, dealloc, Layout};
 use std::slice;
 
 static mut RESULT_BUF: Vec<u8> = Vec::new();
+static mut LYRIC_TIMES_BUF: Vec<i32> = Vec::new();
 
 #[no_mangle]
 pub extern "C" fn auralis_alloc(len: usize) -> *mut u8 {
@@ -415,4 +416,71 @@ pub extern "C" fn auralis_find_lyric_index(
         }
     }
     ans as i32
+}
+
+/// Preload sorted lyric timestamps into Rust WASM memory once per track for zero-allocation 60fps lookup.
+#[no_mangle]
+pub extern "C" fn auralis_set_lyric_timings(times_ptr: *const i32, count: usize) -> i32 {
+    unsafe {
+        LYRIC_TIMES_BUF.clear();
+        if times_ptr.is_null() || count == 0 {
+            return 0;
+        }
+        let slice_data = slice::from_raw_parts(times_ptr, count);
+        LYRIC_TIMES_BUF.extend_from_slice(slice_data);
+        LYRIC_TIMES_BUF.len() as i32
+    }
+}
+
+/// Zero-allocation O(log n) lookup against preloaded Rust lyric timings.
+#[no_mangle]
+pub extern "C" fn auralis_query_lyric_index(current_ms: i32) -> i32 {
+    unsafe {
+        let count = LYRIC_TIMES_BUF.len();
+        if count == 0 || current_ms < LYRIC_TIMES_BUF[0] {
+            return -1;
+        }
+        let mut lo = 0usize;
+        let mut hi = count - 1;
+        let mut ans = 0usize;
+        while lo <= hi {
+            let mid = lo + (hi - lo) / 2;
+            if LYRIC_TIMES_BUF[mid] <= current_ms {
+                ans = mid;
+                lo = mid + 1;
+            } else if mid == 0 {
+                break;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        ans as i32
+    }
+}
+
+/// Fast Fisher-Yates shuffle of [0..len) written directly into caller's u32 buffer using Xorshift64*.
+#[no_mangle]
+pub extern "C" fn auralis_shuffle_indices(out_ptr: *mut u32, len: usize, seed_lo: u32, seed_hi: u32) -> i32 {
+    if out_ptr.is_null() || len == 0 {
+        return 0;
+    }
+    let out = unsafe { slice::from_raw_parts_mut(out_ptr, len) };
+    for i in 0..len {
+        out[i] = i as u32;
+    }
+    let mut state: u64 = ((seed_hi as u64) << 32) | (seed_lo as u64);
+    if state == 0 {
+        state = 0x9e3779b97f4a7c15u64;
+    }
+    let mut i = len - 1;
+    while i > 0 {
+        state ^= state >> 12;
+        state ^= state << 25;
+        state ^= state >> 27;
+        let rnd = state.wrapping_mul(0x2545F4914F6CDD1Du64);
+        let j = (rnd as usize) % (i + 1);
+        out.swap(i, j);
+        i -= 1;
+    }
+    len as i32
 }

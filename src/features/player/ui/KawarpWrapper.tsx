@@ -12,6 +12,42 @@ interface KawarpWrapperProps {
 }
 
 export function KawarpWrapper({ src, onLoad, onError }: KawarpWrapperProps) {
+  const isMobilePhone =
+    typeof window !== "undefined" && window.innerWidth < 768;
+
+  // On mobile phones, skip the heavy 60fps WebGL multi-pass shader completely
+  // and render a zero-CPU-cost GPU-composited ambient cover backdrop.
+  useEffect(() => {
+    if (isMobilePhone && src) {
+      onLoad?.();
+    }
+  }, [isMobilePhone, src, onLoad]);
+
+  if (isMobilePhone) {
+    return (
+      <div className="absolute inset-0 pointer-events-none overflow-hidden">
+        {src ? (
+          <img
+            src={src}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            decoding="async"
+            className="absolute inset-0 h-full w-full object-cover opacity-80"
+            style={{
+              filter: "blur(36px) saturate(1.35)",
+              transform: "scale(1.24) translateZ(0)",
+            }}
+          />
+        ) : null}
+      </div>
+    );
+  }
+
+  return <DesktopKawarpWrapper src={src} onLoad={onLoad} onError={onError} />;
+}
+
+function DesktopKawarpWrapper({ src, onLoad, onError }: KawarpWrapperProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<KawarpEngine | null>(null);

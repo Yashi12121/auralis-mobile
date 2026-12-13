@@ -14,7 +14,53 @@ interface ScrollableRowProps {
   controller?: UseHorizontalScrollResult;
 }
 
+const isCoarsePointer = () =>
+  typeof window !== "undefined" &&
+  (window.innerWidth < 768 ||
+    Boolean(window.matchMedia?.("(pointer: coarse)").matches));
+
 export function ScrollableRow({
+  children,
+  className = "",
+  dragCursor,
+  wheelMultiplier,
+  controller,
+}: ScrollableRowProps) {
+  const mobileTouch = isCoarsePointer();
+
+  if (mobileTouch && !controller) {
+    return (
+      <div className="relative">
+        <div
+          className={`no-scrollbar ${className}`}
+          style={{
+            overflowX: "auto",
+            display: "flex",
+            scrollbarWidth: "none",
+            msOverflowStyle: "none",
+            WebkitOverflowScrolling: "touch",
+            touchAction: "pan-x pan-y",
+          }}
+        >
+          {children}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <DesktopScrollableRow
+      className={className}
+      dragCursor={dragCursor}
+      wheelMultiplier={wheelMultiplier}
+      controller={controller}
+    >
+      {children}
+    </DesktopScrollableRow>
+  );
+}
+
+function DesktopScrollableRow({
   children,
   className = "",
   dragCursor,

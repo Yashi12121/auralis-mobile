@@ -107,6 +107,13 @@ function TrackCard({
   }, [trackDoubleClickBehavior, item.item, handlePlay, toast, t]);
 
   const handleClick = (e: React.MouseEvent) => {
+    const isTouch =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(pointer: coarse)").matches;
+    if (isTouch) {
+      handlePlay();
+      return;
+    }
     const detail = (e as React.MouseEvent<HTMLDivElement>).detail;
     if (detail >= 2) {
       if (clickTimerRef.current) {
@@ -125,7 +132,7 @@ function TrackCard({
 
   return (
     <div
-      className="group flex-shrink-0 w-[175px] cursor-pointer select-none"
+      className="group flex-shrink-0 w-[138px] md:w-[175px] cursor-pointer select-none"
       onClick={handleClick}
       onContextMenu={handleContextMenu}
     >
@@ -245,7 +252,7 @@ function AlbumCard({
 
   return (
     <div
-      className="group flex-shrink-0 w-[175px] cursor-pointer select-none"
+      className="group flex-shrink-0 w-[138px] md:w-[175px] cursor-pointer select-none"
       onPointerDown={() => prefetchCollection("album", item.item.id)}
       onClick={handleClick}
       onContextMenu={handleContextMenu}
@@ -353,7 +360,7 @@ function PlaylistCard({
 
   return (
     <div
-      className="group flex-shrink-0 w-[175px] cursor-pointer select-none"
+      className="group flex-shrink-0 w-[138px] md:w-[175px] cursor-pointer select-none"
       onPointerDown={() => prefetchCollection("playlist", item.item.id)}
       onClick={handleClick}
       onContextMenu={handleContextMenu}
@@ -437,7 +444,7 @@ function PopularTracksSection({
       />
 
       <ScrollableRow
-        className={`flex gap-[28px] px-[24px] mt-[12px] overflow-x-auto pb-[2px] ${rowClassName}`}
+        className={`flex gap-[12px] md:gap-[28px] px-[14px] md:px-[24px] mt-[10px] md:mt-[12px] overflow-x-auto pb-[4px] ${rowClassName}`}
       >
         {items.map((item, index) => (
           <PopularItemCard

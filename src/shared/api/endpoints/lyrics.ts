@@ -37,38 +37,77 @@ interface LrcLibItem {
 
 function cleanTitle(raw: string): string {
   return raw
-    .replace(/\s*[\(\[](?:feat\.?|ft\.?|official|video|audio|lyric|mv|remaster|live)[^\)\]]*[\)\]]/gi, "")
-    .replace(/\s+-\s+(?:official|lyric|audio|remaster).*$/i, "")
+    .replace(/[「『【][^」』】]*[」』】]/g, " ")
+    .replace(/\s*[\(\[](?:feat\.?|ft\.?|official|video|audio|lyric|mv|remaster|live|in my room|session|prod\.?)[^\)\]]*[\)\]]/gi, " ")
+    .replace(/\s*(?:official\s+mv|official\s+music\s+video|official\s+audio|official\s+lyric\s+video|lyric\s+video)\s*/gi, " ")
+    .replace(/['"`]/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }
 
+function extractTitleVariants(rawTitle: string, rawArtist: string): string[] {
+  const base = cleanTitle(rawTitle);
+  const variants = new Set<string>();
+  if (base) variants.add(base);
+  // Many Thai MV titles use "Song - Artist" or "Artist - Song"
+  if (base.includes(" - ")) {
+    const parts = base
+      .split(" - ")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const p of parts) {
+      if (p.length >= 2 && p.toLowerCase() !== rawArtist.toLowerCase()) {
+        variants.add(p);
+      }
+    }
+  }
+  return [...variants];
+}
+
 function cleanArtist(raw: string): string {
-  return raw
-    .split(/[,&×x]|feat\.|ft\./i)[0]
-    ?.replace(/\s+-\s+topic$/i, "")
-    .trim() || raw.trim();
+  return (
+    raw
+      .split(/[,&×x]|feat\.|ft\./i)[0]
+      ?.replace(/\s+-\s+topic$/i, "")
+      .replace(/\s*official$/i, "")
+      .trim() || raw.trim()
+  );
+}
+
+function formatLrcTime(ms: number): string {
+  const safe = Math.max(0, Math.round(ms));
+  const mins = Math.floor(safe / 60000);
+  const secs = Math.floor((safe % 60000) / 1000);
+  const cs = Math.floor((safe % 1000) / 10);
+  return `[${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(cs).padStart(2, "0")}]`;
 }
 
 async function fetchLrcLib(
   hint: LyricsHint,
   signal?: AbortSignal,
 ): Promise<{ candidate: LyricsCandidate | null; instrumental: boolean }> {
-  const title = cleanTitle(hint.title || "");
   const artist = cleanArtist(hint.artist || "");
-  if (!title) return { candidate: null, instrumental: false };
+  const titleVariants = extractTitleVariants(hint.title || "", artist);
+  if (titleVariants.length === 0) return { candidate: null, instrumental: false };
 
-  const urls = [
-    artist
-      ? `https://lrclib.net/api/search?track_name=${encodeURIComponent(title)}&artist_name=${encodeURIComponent(artist)}`
-      : null,
-    `https://lrclib.net/api/search?q=${encodeURIComponent(artist ? `${title} ${artist}` : title)}`,
-    `https://lrclib.net/api/search?q=${encodeURIComponent(title)}`,
-  ].filter((u): u is string => Boolean(u));
+  const urls: string[] = [];
+  for (const title of titleVariants) {
+    if (artist) {
+      urls.push(
+        `https://lrclib.net/api/search?track_name=${encodeURIComponent(title)}&artist_name=${encodeURIComponent(artist)}`,
+      );
+      urls.push(
+        `https://lrclib.net/api/search?q=${encodeURIComponent(`${title} ${artist}`)}`,
+      );
+    }
+    urls.push(`https://lrclib.net/api/search?q=${encodeURIComponent(title)}`);
+  }
 
-  const targetSec = hint.durationMs && hint.durationMs > 0 ? hint.durationMs / 1000 : null;
+  const targetSec =
+    hint.durationMs && hint.durationMs > 0 ? hint.durationMs / 1000 : null;
+  let plainFallback: LrcLibItem | null = null;
 
-  for (const url of urls) {
+  for (const url of urls.slice(0, 5)) {
     try {
       const res = await fetch(url, {
         signal,
@@ -95,11 +134,11 @@ async function fetchLrcLib(
         }
         const itemArtist = (item.artistName || "").toLowerCase();
         if (artist && itemArtist.includes(artist.toLowerCase())) {
-          score += 20;
+          score += 25;
         }
         const itemTitle = (item.trackName || "").toLowerCase();
-        if (itemTitle === title.toLowerCase()) {
-          score += 15;
+        if (titleVariants.some((t) => itemTitle === t.toLowerCase())) {
+          score += 20;
         }
         if (score > bestScore) {
           bestScore = score;
@@ -108,48 +147,179 @@ async function fetchLrcLib(
       }
 
       if (!best) continue;
-      if (best.instrumental && !best.syncedLyrics && !best.plainLyrics) {
-        return { candidate: null, instrumental: true };
+      if (best.syncedLyrics?.trim()) {
+        const content = best.syncedLyrics.trim();
+        return {
+          candidate: {
+            provider: "lrclib",
+            contentKind: "line_synced",
+            syncLevel: "line_level",
+            matchedTrack: {
+              title: best.trackName || hint.title,
+              artists: best.artistName ? [best.artistName] : [hint.artist],
+              durationMs:
+                typeof best.duration === "number"
+                  ? Math.round(best.duration * 1000)
+                  : hint.durationMs,
+            },
+            lyrics: { format: "lrc", content },
+            syncHint: "line_synced",
+            quality: {
+              total: 95,
+              match: 95,
+              content: 95,
+              sync: 95,
+              source: 90,
+              reasons: [],
+            },
+          },
+          instrumental: false,
+        };
       }
-
-      const synced = best.syncedLyrics?.trim();
-      const plain = best.plainLyrics?.trim();
-      const isSynced = Boolean(synced);
-      const content = synced || plain || "";
-      if (!content) continue;
-
-      const candidate: LyricsCandidate = {
-        provider: "lrclib",
-        contentKind: isSynced ? "line_synced" : "plain",
-        syncLevel: isSynced ? "line_level" : "plain",
-        matchedTrack: {
-          title: best.trackName || hint.title,
-          artists: best.artistName ? [best.artistName] : [hint.artist],
-          durationMs:
-            typeof best.duration === "number"
-              ? Math.round(best.duration * 1000)
-              : hint.durationMs,
-        },
-        lyrics: {
-          format: isSynced ? "lrc" : "plain",
-          content,
-        },
-        syncHint: isSynced ? "line_synced" : "plain",
-        quality: {
-          total: isSynced ? 95 : 70,
-          match: 95,
-          content: 95,
-          sync: isSynced ? 95 : 40,
-          source: 90,
-          reasons: [],
-        },
-      };
-      return { candidate, instrumental: false };
+      if (best.plainLyrics?.trim() && !plainFallback) {
+        plainFallback = best;
+      } else if (best.instrumental && !plainFallback) {
+        plainFallback = best;
+      }
     } catch (err) {
       if (signal?.aborted) throw err;
     }
   }
+
+  if (plainFallback) {
+    if (plainFallback.instrumental && !plainFallback.plainLyrics?.trim()) {
+      return { candidate: null, instrumental: true };
+    }
+    const content = plainFallback.plainLyrics?.trim() || "";
+    if (content) {
+      return {
+        candidate: {
+          provider: "lrclib",
+          contentKind: "plain",
+          syncLevel: "plain",
+          matchedTrack: {
+            title: plainFallback.trackName || hint.title,
+            artists: plainFallback.artistName
+              ? [plainFallback.artistName]
+              : [hint.artist],
+            durationMs: hint.durationMs,
+          },
+          lyrics: { format: "plain", content },
+          syncHint: "plain",
+          quality: {
+            total: 70,
+            match: 90,
+            content: 90,
+            sync: 40,
+            source: 85,
+            reasons: [],
+          },
+        },
+        instrumental: false,
+      };
+    }
+  }
+
   return { candidate: null, instrumental: false };
+}
+
+/**
+ * Tier 3: Fetch real millisecond-synced Thai/English subtitles directly from YouTube captionTracks!
+ * Converts YouTube json3 timed captions into line-synced LRC so Thai MVs scroll in real time.
+ */
+async function fetchYoutubeTimedCaptions(
+  videoId: string,
+  hint: LyricsHint | undefined,
+  signal?: AbortSignal,
+): Promise<LyricsCandidate | null> {
+  if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return null;
+  try {
+    const playerRes = await fetch(
+      "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+      {
+        method: "POST",
+        signal,
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "https://www.youtube.com",
+        },
+        body: JSON.stringify({
+          videoId,
+          context: {
+            client: {
+              clientName: "IOS",
+              clientVersion: "20.10.4",
+              hl: "th",
+              gl: "TH",
+            },
+          },
+        }),
+      },
+    );
+    if (!playerRes.ok) return null;
+    const playerJson = (await playerRes.json()) as any;
+    const tracks: any[] =
+      playerJson?.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
+    if (!Array.isArray(tracks) || tracks.length === 0) return null;
+
+    // Prefer non-auto-generated Thai or English captions first, then any track
+    const chosen =
+      tracks.find((c) => c.languageCode?.startsWith("th") && c.kind !== "asr") ||
+      tracks.find((c) => c.kind !== "asr") ||
+      tracks.find((c) => c.languageCode?.startsWith("th")) ||
+      tracks[0];
+    const baseUrl: string | undefined = chosen?.baseUrl;
+    if (!baseUrl) return null;
+
+    const sep = baseUrl.includes("?") ? "&" : "?";
+    const capRes = await fetch(`${baseUrl}${sep}fmt=json3`, { signal });
+    if (!capRes.ok) return null;
+    const capJson = (await capRes.json()) as {
+      events?: { tStartMs?: number; segs?: { utf8?: string }[] }[];
+    };
+    const events = capJson?.events;
+    if (!Array.isArray(events) || events.length === 0) return null;
+
+    const lrcLines: string[] = [];
+    for (const ev of events) {
+      if (typeof ev.tStartMs !== "number" || !Array.isArray(ev.segs)) continue;
+      const text = ev.segs
+        .map((s) => s.utf8 || "")
+        .join("")
+        .replace(/\r?\n/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!text || text === "♪" || text === "[Music]" || text === "[เพลง]") continue;
+      lrcLines.push(`${formatLrcTime(ev.tStartMs)} ${text}`);
+    }
+    if (lrcLines.length < 3) return null;
+
+    return {
+      provider: "ytcaptions",
+      contentKind: "line_synced",
+      syncLevel: "line_level",
+      matchedTrack: {
+        title: hint?.title,
+        artists: hint?.artist ? [hint.artist] : undefined,
+        durationMs: hint?.durationMs,
+      },
+      lyrics: {
+        format: "lrc",
+        content: lrcLines.join("\n"),
+      },
+      syncHint: "line_synced",
+      quality: {
+        total: 88,
+        match: 95,
+        content: 85,
+        sync: 90,
+        source: 85,
+        reasons: [],
+      },
+    };
+  } catch {
+    return null;
+  }
 }
 
 async function fetchYoutubeMusicLyrics(
@@ -176,7 +346,7 @@ async function fetchYoutubeMusicLyrics(
             client: {
               clientName: "WEB_REMIX",
               clientVersion: "1.20260911.08.00",
-              hl: "en",
+              hl: "th",
               gl: "TH",
             },
           },
@@ -205,7 +375,7 @@ async function fetchYoutubeMusicLyrics(
             client: {
               clientName: "WEB_REMIX",
               clientVersion: "1.20260911.08.00",
-              hl: "en",
+              hl: "th",
               gl: "TH",
             },
           },
@@ -270,19 +440,32 @@ async function resolveFallbackLyrics(
     } catch {}
   }
 
+  let plainBackup: LyricsCandidate | null = null;
+  let wasInstrumental = false;
+
   if (resolvedHint?.title) {
     const lrc = await fetchLrcLib(resolvedHint, signal).catch(() => ({
       candidate: null,
       instrumental: false,
     }));
-    if (lrc.candidate) return lrc;
-    const yt = await fetchYoutubeMusicLyrics(id, resolvedHint, signal);
-    if (yt) return { candidate: yt, instrumental: false };
-    return lrc;
+    if (lrc.candidate && lrc.candidate.syncLevel !== "plain") {
+      return lrc;
+    }
+    if (lrc.candidate) plainBackup = lrc.candidate;
+    if (lrc.instrumental) wasInstrumental = true;
   }
 
-  const yt = await fetchYoutubeMusicLyrics(id, resolvedHint, signal);
-  return { candidate: yt, instrumental: false };
+  // Tier 3: Real time-synced YouTube Captions (huge win for Thai MVs!)
+  const ytCap = await fetchYoutubeTimedCaptions(id, resolvedHint, signal);
+  if (ytCap) return { candidate: ytCap, instrumental: false };
+
+  if (plainBackup) return { candidate: plainBackup, instrumental: false };
+
+  // Tier 4: YouTube Music official plain lyrics
+  const ytPlain = await fetchYoutubeMusicLyrics(id, resolvedHint, signal);
+  if (ytPlain) return { candidate: ytPlain, instrumental: false };
+
+  return { candidate: null, instrumental: wasInstrumental };
 }
 
 function hintQuery(hint: LyricsHint) {
@@ -436,8 +619,11 @@ export const lyricsApi = {
       return;
     }
 
-    // Fallback Tier 2 (LRCLIB synced LRC) & Tier 3 (YouTube Music official lyrics)
-    const { candidate, instrumental } = await resolveFallbackLyrics(id, hint, signal);
+    const { candidate, instrumental } = await resolveFallbackLyrics(
+      id,
+      hint,
+      signal,
+    );
     if (candidate) {
       yield {
         type: "provider",

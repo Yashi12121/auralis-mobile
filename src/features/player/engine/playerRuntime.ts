@@ -1,4 +1,5 @@
 import { Capacitor } from "@capacitor/core";
+import { syncNativePlaybackService } from "@/mobile/nativeAudio";
 import { usePlayerStore } from "../store/playerStore";
 import { ApiError } from "@/shared/api";
 import { log } from "@/shared/utils/logger";
@@ -158,8 +159,18 @@ export class PlayerRuntime {
     log("cyan", "boot", `volume ${initialVolume}`);
 
     usePlayerStore.subscribe((state, prevState) => {
-      if (state.status !== prevState.status) {
+      if (
+        state.status !== prevState.status ||
+        state.currentTrack?.id !== prevState.currentTrack?.id
+      ) {
         this.syncMediaSessionState(state.status);
+        const active =
+          state.status === "playing" || state.status === "loading";
+        syncNativePlaybackService(
+          active && Boolean(state.currentTrack),
+          state.currentTrack?.title,
+          state.currentTrack?.artists,
+        );
       }
       if (state.volume !== prevState.volume) {
         this.cancelFade();

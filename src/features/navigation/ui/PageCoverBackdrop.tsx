@@ -111,7 +111,40 @@ let nextLayerId = 1;
  * Blurred cover behind a page. Cover changes crossfade: the previous image
  * stays underneath until the new one has loaded and faded in on top.
  */
-function PageCoverBackdropComponent({
+function PageCoverBackdropComponent(props: PageCoverBackdropProps) {
+  const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
+  if (isMobile) {
+    if (!props.coverSrc) return null;
+    return (
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[260px] overflow-hidden select-none"
+        aria-hidden="true"
+      >
+        <img
+          src={props.coverSrc}
+          alt=""
+          draggable={false}
+          decoding="async"
+          className="h-full w-full object-cover opacity-35"
+          style={{
+            filter: "blur(28px) saturate(1.25)",
+            transform: "scale(1.2) translateZ(0)",
+          }}
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(to bottom, transparent 0%, var(--color-bg-primary) 100%)",
+          }}
+        />
+      </div>
+    );
+  }
+  return <DesktopPageCoverBackdrop {...props} />;
+}
+
+function DesktopPageCoverBackdrop({
   coverSrc,
   coverCrossOrigin = "anonymous",
   isDark = true,

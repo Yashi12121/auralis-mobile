@@ -112,7 +112,7 @@ export const TrackSearchField = memo(function TrackSearchField({
     <div
       role="search"
       data-no-window-drag
-      className={`flex h-[32px] w-[220px] items-center gap-[8px] rounded-[9px] px-[10px] text-text-primary ${className}`}
+      className={`flex h-[36px] md:h-[32px] w-full md:w-[220px] flex-1 md:flex-none min-w-[140px] items-center gap-[8px] rounded-[10px] md:rounded-[9px] px-[10px] text-text-primary ${className}`}
     >
       <Search2Line size={16} className="shrink-0 text-text-secondary" />
       <input

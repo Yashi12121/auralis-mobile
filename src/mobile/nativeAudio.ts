@@ -16,6 +16,11 @@ interface LocalAudioProxyPlugin {
     userAgent?: string;
     mimeType?: string;
   }): Promise<{ url: string }>;
+  setPlaybackState(options: {
+    playing: boolean;
+    title?: string;
+    artist?: string;
+  }): Promise<void>;
 }
 
 const NativeAudioProxy =
@@ -58,4 +63,15 @@ export async function proxyNativeAudioUrl(
   } catch {
     return url;
   }
+}
+
+export function syncNativePlaybackService(
+  playing: boolean,
+  title?: string,
+  artist?: string,
+): void {
+  if (!Capacitor.isNativePlatform()) return;
+  void NativeAudioProxy.setPlaybackState({ playing, title, artist }).catch(
+    () => {},
+  );
 }

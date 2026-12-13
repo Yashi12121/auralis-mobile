@@ -14,9 +14,9 @@ const config: CapacitorConfig = {
       enabled: true,
     },
     StatusBar: {
-      overlaysWebView: true,
+      overlaysWebView: false,
       style: "DARK",
-      backgroundColor: "#00000000",
+      backgroundColor: "#0d0d10",
     },
   },
   android: {

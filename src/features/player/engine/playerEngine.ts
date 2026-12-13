@@ -6,6 +6,7 @@ import {
   type PlayerState,
 } from "../store/playerStore";
 import { playerRuntime } from "./playerRuntime";
+import { rustShuffleArraySync } from "@/mobile/rustCore";
 import {
   isDailyMixContext,
   RADIO_QUEUE_SIZE,
@@ -75,12 +76,7 @@ const MAX_CONSECUTIVE_AUTO_SKIPS = 3;
 export { usePlayerStore, type PlayerStatus, type RepeatMode, type PlayerState };
 
 function shuffleArray<T>(array: T[]): T[] {
-  const result = [...array];
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-  return result;
+  return rustShuffleArraySync(array);
 }
 
 function restoreOriginalRelativeOrder<T>(
