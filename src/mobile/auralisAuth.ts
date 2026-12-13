@@ -21,8 +21,14 @@ const GOOGLE_CLIENT_ID_KEY = "auralis_own_google_client_id";
 const DISCORD_CLIENT_ID_KEY = "auralis_own_discord_client_id";
 const SESSION_SECRET = "auralis-rust-core-v1-local-hmac-key";
 
-const GOOGLE_REDIRECT_URI = "com.auralis.mobile:/oauth2redirect";
+const DEFAULT_GOOGLE_CLIENT_ID =
+  "845578409905-0mihjcuhcfv2iob4pn0jjca82kuf06st.apps.googleusercontent.com";
 const DISCORD_REDIRECT_URI = "com.auralis.mobile:/oauth2redirect/discord";
+
+function googleRedirectUriFor(clientId: string): string {
+  const prefix = clientId.replace(/\.apps\.googleusercontent\.com$/i, "");
+  return `com.googleusercontent.apps.${prefix}:/oauth2redirect`;
+}
 
 interface StoredAccount {
   id: string;
@@ -91,7 +97,8 @@ export function getOwnGoogleClientId(): string {
   const saved = localStorage.getItem(GOOGLE_CLIENT_ID_KEY)?.trim();
   if (saved) return saved;
   return (
-    (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() || ""
+    (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() ||
+    DEFAULT_GOOGLE_CLIENT_ID
   );
 }
 
@@ -504,10 +511,11 @@ export async function auralisSignInWithOwnProvider(
     const verifier = randomBase64Url(48);
     const state = randomBase64Url(16);
     const challenge = await rustPkceChallenge(verifier);
+    const redirectUri = googleRedirectUriFor(clientId);
 
     const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
     authUrl.searchParams.set("client_id", clientId);
-    authUrl.searchParams.set("redirect_uri", GOOGLE_REDIRECT_URI);
+    authUrl.searchParams.set("redirect_uri", redirectUri);
     authUrl.searchParams.set("response_type", "code");
     authUrl.searchParams.set("scope", "openid email profile");
     authUrl.searchParams.set("code_challenge", challenge);
@@ -517,7 +525,7 @@ export async function auralisSignInWithOwnProvider(
 
     const code = await waitForAndroidOAuthCode(
       authUrl.toString(),
-      GOOGLE_REDIRECT_URI,
+      redirectUri,
       state,
     );
 
@@ -529,7 +537,7 @@ export async function auralisSignInWithOwnProvider(
         code,
         code_verifier: verifier,
         grant_type: "authorization_code",
-        redirect_uri: GOOGLE_REDIRECT_URI,
+        redirect_uri: redirectUri,
       }).toString(),
     });
     if (!tokenRes.ok) {

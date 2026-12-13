@@ -36,6 +36,13 @@
                 <data android:scheme="com.auralis.mobile" />
             </intent-filter>
 
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.googleusercontent.apps.845578409905-0mihjcuhcfv2iob4pn0jjca82kuf06st" />
+            </intent-filter>
+
         </activity>
 
         <provider
