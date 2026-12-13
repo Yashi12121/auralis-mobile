@@ -1,5 +1,5 @@
-/* Auralis Mobile — preserves 100% of the desktop glass UI design system
-   while keeping phone layouts (360px–430px) completely bug-free with zero overflow. */
+/* Auralis Mobile — preserves Auralis glass design system while guaranteeing
+   zero horizontal overflow and clean touch layout on 360px–430px phone screens. */
 
 :root {
   --sat: env(safe-area-inset-top, 0px);
@@ -38,6 +38,7 @@ html.app-window #root:empty {
 
 * {
   -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
 }
 
 @media (pointer: coarse) {
@@ -48,17 +49,58 @@ html.app-window #root:empty {
 }
 
 @media (max-width: 767px) {
-  /* Prevent any desktop inner page from overflowing horizontally on phone screens */
+  /* Hard lock all main containers to viewport width so nothing bleeds off-screen */
   main {
     border-radius: 0 !important;
     overflow-x: hidden !important;
+    width: 100% !important;
+    max-width: 100vw !important;
   }
 
-  main > div {
-    overflow-x: hidden !important;
+  main > div,
+  main section {
+    max-width: 100% !important;
   }
 
-  /* Compact dialogs cleanly on phones */
+  /* Compact desktop horizontal gutters on phones */
+  main [class*="px-[24px]"],
+  main [class*="px-[32px]"] {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+
+  /* Ensure collection/artist hero cover + title stack cleanly instead of overflowing */
+  main [class*="gap-[28px]"],
+  main [class*="gap-[24px]"] {
+    gap: 14px !important;
+  }
+
+  /* Force wide 4-6 col desktop grids down to crisp 2-col grids on phones */
+  main [class*="grid-cols-4"],
+  main [class*="grid-cols-5"],
+  main [class*="grid-cols-6"],
+  main [style*="minmax(180px"],
+  main [style*="minmax(190px"],
+  main [style*="minmax(200px"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+
+  /* Keep hero action button rows wrapping cleanly on narrow screens */
+  main [class*="flex items-center gap-[10px]"],
+  main [class*="flex items-center gap-[12px]"] {
+    flex-wrap: wrap;
+  }
+
+  /* Scale huge desktop banner titles down cleanly for phones */
+  main h1[class*="text-[48px]"],
+  main h1[class*="text-[56px]"],
+  main h1[class*="text-[64px]"] {
+    font-size: 28px !important;
+    line-height: 1.15 !important;
+  }
+
+  /* Clean mobile modals & dialogs */
   [role="dialog"],
   [role="alertdialog"] {
     width: calc(100vw - 16px) !important;

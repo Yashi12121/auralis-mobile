@@ -11,6 +11,7 @@ import {
   toSoundCloudTrackId,
 } from "@/shared/media/soundcloud";
 import { resolveLinerStream } from "@/shared/media/liner/linerPlayback";
+import { getAuthSession, isLocalGuestSession } from "@/shared/api";
 import { isLocalTrackId, localTrackAudioUrl } from "@/shared/media/local";
 import { savedAudioUrl, savedTrackRecord } from "@/shared/media/saved";
 import { isAbortError } from "@/shared/utils/abort";
@@ -145,12 +146,15 @@ async function resolveYoutubeTrack(
       `album row ${rowVideoId} is a ${track.audioVariant}, playing the song ${songId}`,
     );
   const videoId = songId ?? rowVideoId;
-  const liner = await resolveLinerStream(videoId, signal);
-  if (liner) {
-    log("cyan", "playback", `resolved liner audio (r2) for "${track.title}"`);
-    const stream = fromLinerStream(liner, track);
-    stream.resolvedVideoId = videoId;
-    return stream;
+  // Skip Liner R2 backend lookup when using self-owned Auralis auth for instant playback
+  if (!isLocalGuestSession(getAuthSession())) {
+    const liner = await resolveLinerStream(videoId, signal);
+    if (liner) {
+      log("cyan", "playback", `resolved liner audio (r2) for "${track.title}"`);
+      const stream = fromLinerStream(liner, track);
+      stream.resolvedVideoId = videoId;
+      return stream;
+    }
   }
   return resolveYoutubeAudio(videoId, progressive, signal);
 }

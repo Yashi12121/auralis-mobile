@@ -56,6 +56,7 @@ export function FullscreenPlayer({
   }, []);
 
   const [kawarpShown, setKawarpShown] = useState(false);
+  const [mobileTab, setMobileTab] = useState<"player" | "lyrics">("player");
   const onKawarpLoad = useCallback(() => {
     setTimeout(() => setKawarpShown(true), KAWARP_FADE_IN_MS);
   }, []);
@@ -127,8 +128,13 @@ export function FullscreenPlayer({
 
       <FullscreenFrameGlass />
 
-      <div className="absolute inset-1.5 z-10 flex">
-        <div className="flex-1 flex flex-col items-center justify-center gap-5">
+      <div className="absolute inset-0 md:inset-1.5 z-10 flex flex-col md:flex-row pt-[52px] md:pt-0 pb-[14px] md:pb-0">
+        <div
+          className={cn(
+            "flex-1 min-h-0 flex-col items-center justify-center gap-4 px-[16px] md:px-0",
+            mobileTab === "lyrics" && hasLyrics ? "hidden md:flex" : "flex",
+          )}
+        >
           <PlayerUiElements
             onClose={onClose}
             layout={isCompactLayout ? "horizontal" : "vertical"}
@@ -137,8 +143,12 @@ export function FullscreenPlayer({
 
         <div
           className={cn(
-            "h-full min-h-0 flex flex-col relative overflow-hidden",
-            isCompactLayout ? "grow-0 basis-0 px-0" : "grow basis-0 pl-2 pr-6",
+            "h-full min-h-0 flex-col relative overflow-hidden",
+            mobileTab === "lyrics" && hasLyrics
+              ? "flex flex-1 px-[14px] md:pl-2 md:pr-6"
+              : isCompactLayout
+                ? "hidden md:flex md:grow-0 md:basis-0 md:px-0"
+                : "hidden md:flex md:grow md:basis-0 md:pl-2 md:pr-6",
           )}
         >
           <div
@@ -165,7 +175,7 @@ export function FullscreenPlayer({
         </div>
       </div>
 
-      <div className="absolute top-1.5 left-1/2 z-30 flex -translate-x-1/2 justify-center pointer-events-none">
+      <div className="hidden md:flex absolute top-1.5 left-1/2 z-30 -translate-x-1/2 justify-center pointer-events-none">
         <AnimatePresence>
           {showTopNotch && (
             <motion.div
@@ -198,7 +208,52 @@ export function FullscreenPlayer({
         </AnimatePresence>
       </div>
 
-      <div className="absolute top-1.5 left-1.5 z-30">
+      {/* Mobile top bar: Close button + Player / Lyrics switcher */}
+      <div className="md:hidden absolute top-[10px] inset-x-[12px] z-30 flex items-center justify-between">
+        <button
+          type="button"
+          aria-label={t("player.close_fullscreen")}
+          onClick={onClose}
+          className="inline-flex h-[36px] w-[36px] cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/35 backdrop-blur-xl text-white active:scale-95 transition-transform"
+        >
+          <DownLine size={18} />
+        </button>
+
+        {hasLyrics ? (
+          <div className="flex items-center gap-[2px] rounded-full border border-white/15 bg-black/35 p-[3px] backdrop-blur-xl">
+            <button
+              type="button"
+              onClick={() => setMobileTab("player")}
+              className={cn(
+                "rounded-full border-0 px-[14px] py-[5px] text-[12px] font-[600] cursor-pointer transition-colors",
+                mobileTab === "player"
+                  ? "bg-white text-black"
+                  : "bg-transparent text-white/75",
+              )}
+            >
+              Player
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileTab("lyrics")}
+              className={cn(
+                "rounded-full border-0 px-[14px] py-[5px] text-[12px] font-[600] cursor-pointer transition-colors",
+                mobileTab === "lyrics"
+                  ? "bg-white text-black"
+                  : "bg-transparent text-white/75",
+              )}
+            >
+              Lyrics
+            </button>
+          </div>
+        ) : (
+          <div className="w-[36px]" />
+        )}
+
+        <div className="w-[36px]" />
+      </div>
+
+      <div className="hidden md:block absolute top-1.5 left-1.5 z-30">
         <Notch align="start" tone="glass" blur>
           <button
             type="button"

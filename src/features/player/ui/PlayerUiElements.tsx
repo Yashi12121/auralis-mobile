@@ -42,18 +42,34 @@ const LAYOUT_TRANSITION = {
   ease: [0.22, 1, 0.36, 1],
 } as const;
 
+function useIsMobileViewport(): boolean {
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < 768,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return isMobile;
+}
+
 export function PlayerUiElements({
   onClose,
   layout = "vertical",
 }: PlayerUiElementsProps) {
+  const isMobile = useIsMobileViewport();
   const scale = useFullscreenColumnScale();
-  const scaled = scale > 1;
-  const horizontal = layout === "horizontal";
+  const scaled = !isMobile && scale > 1;
+  const horizontal = !isMobile && layout === "horizontal";
   const columnWidth = Math.round(BASE_COLUMN_WIDTH * scale);
   const columnStyle = scaled ? { width: columnWidth } : undefined;
   const columnClass = cn(
-    "min-w-[240px]",
-    !scaled &&
+    isMobile ? "w-[min(84vw,320px)] max-w-full" : "min-w-[240px]",
+    !isMobile &&
+      !scaled &&
       (horizontal
         ? "w-[min(360px,34vw,calc(100vh-200px))]"
         : "w-[min(340px,32vw,calc(100vh-340px))]"),
@@ -96,14 +112,16 @@ export function PlayerUiElements({
           <FullscreenTransportControls />
         </div>
 
-        <div className="mt-[22px] flex justify-center">
-          <VolumePicker
-            className="w-[60%]"
-            size="sm"
-            iconSize={22}
-            iconClassName="text-white opacity-80 hover:opacity-100"
-          />
-        </div>
+        {!isMobile && (
+          <div className="mt-[22px] flex justify-center">
+            <VolumePicker
+              className="w-[60%]"
+              size="sm"
+              iconSize={22}
+              iconClassName="text-white opacity-80 hover:opacity-100"
+            />
+          </div>
+        )}
       </motion.div>
     </motion.div>
   );

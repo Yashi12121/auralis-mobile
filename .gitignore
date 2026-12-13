@@ -6,6 +6,9 @@ dist/
 *.apk
 release/
 rust-core/target/
+server-rust/target/
+server-rust/data/
+server-rust/.env
 
 # Local environment & Android build artifacts
 .env

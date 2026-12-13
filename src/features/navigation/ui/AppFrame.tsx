@@ -16,6 +16,7 @@ import {
 import { openRelease } from "@/features/collection/lib/openRelease";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  ArrowLeftLine,
   Search3Line,
   CloseCircleFill,
   GridFill,
@@ -835,6 +836,19 @@ export default function AppFrame({ children }: AppFrameProps) {
         </aside>
 
         <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full relative gap-1 overflow-hidden">
+          {!isFullscreenPlayer && pathname !== "/" && pathname !== "/library" && (
+            <div className="md:hidden shrink-0 flex items-center h-[42px] px-[10px] z-[45]">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                className="inline-flex items-center gap-[6px] h-[34px] px-[10px] rounded-full border-0 bg-fill text-[13px] font-[500] text-text-primary cursor-pointer active:scale-95 transition-transform"
+              >
+                <ArrowLeftLine size={16} />
+                <span>Back</span>
+              </button>
+            </div>
+          )}
+
           <AnimatePresence>
             {!isFullscreenPlayer && (
               <motion.div

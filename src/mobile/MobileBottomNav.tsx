@@ -33,9 +33,7 @@ export const MobileBottomNav = memo(function MobileBottomNav({
   const isLibrary =
     !searchOpen &&
     !settingsOpen &&
-    (pathname === "/collection" ||
-      pathname.startsWith("/playlist") ||
-      pathname.startsWith("/liked"));
+    (pathname === "/library" || pathname.startsWith("/library/"));
 
   const items = [
     {
@@ -62,7 +60,7 @@ export const MobileBottomNav = memo(function MobileBottomNav({
       Icon: isLibrary ? PlaylistFill : PlaylistLine,
       onClick: () => {
         if (searchOpen) onSearchToggle();
-        navigate("/collection");
+        navigate("/library");
       },
     },
     {

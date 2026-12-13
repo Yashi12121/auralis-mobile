@@ -3,7 +3,13 @@ import {
   forgetStorageAnalytics,
   initBackgroundStorageAnalytics,
 } from "@/shared/utils/cacheManager";
-import { api, initEdgeKey, registerSignOutTask } from "@/shared/api";
+import {
+  api,
+  getAuthSession,
+  initEdgeKey,
+  isLocalGuestSession,
+  registerSignOutTask,
+} from "@/shared/api";
 import { initClientVisitorSession } from "@/shared/youtube";
 import { initBundleStampLog } from "@/shared/utils/bundleStampLog";
 import { initSavedTracks } from "@/features/library/saved";
@@ -15,9 +21,11 @@ export function initMainWindowServices() {
   initBackgroundStorageAnalytics();
   initClientVisitorSession();
   initBundleStampLog();
-  initConnectivity();
-  initSavedTracks();
-  initEdgeKey(() => api.fetchEdgeKey());
+  if (!isLocalGuestSession(getAuthSession())) {
+    initConnectivity();
+    initSavedTracks();
+    initEdgeKey(() => api.fetchEdgeKey());
+  }
   registerSignOutTask(forgetStorageAnalytics);
   setTimeout(() => {
     void useUpdaterStore.getState().checkForUpdates();
