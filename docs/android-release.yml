@@ -1,0 +1,83 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release tag (e.g. v2.2.1). Leave empty to only build artifact."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build web assets (with GitHub updater repo injected)
+        env:
+          VITE_GITHUB_REPO: ${{ github.repository }}
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://api.tryliner.fun' }}
+          VITE_COVERS_PROXY_URL: ${{ vars.VITE_COVERS_PROXY_URL || 'https://covers.tryliner.fun' }}
+          VITE_SHARE_BASE_URL: ${{ vars.VITE_SHARE_BASE_URL || 'https://link.tryliner.fun' }}
+        run: npm run build
+
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
+
+      - name: Build Android APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Prepare APK filename
+        id: apk
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.version }}" ]; then
+            TAG="${{ inputs.version }}"
+          fi
+          OUT_NAME="Auralis-${TAG}.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "${OUT_NAME}"
+          echo "file=${OUT_NAME}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.file }}
+          path: ${{ steps.apk.outputs.file }}
+
+      - name: Publish GitHub Release (powers in-app online updater)
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.version != '')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.apk.outputs.tag }}
+          name: Auralis ${{ steps.apk.outputs.tag }}
+          generate_release_notes: true
+          files: ${{ steps.apk.outputs.file }}

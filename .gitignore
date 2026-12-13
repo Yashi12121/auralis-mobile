@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.apk
+release/
+
+# Local environment & Android build artifacts
+.env
+.env.local
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
