@@ -23,6 +23,7 @@ const SESSION_SECRET = "auralis-rust-core-v1-local-hmac-key";
 
 const DEFAULT_GOOGLE_CLIENT_ID =
   "845578409905-0mihjcuhcfv2iob4pn0jjca82kuf06st.apps.googleusercontent.com";
+const DEFAULT_DISCORD_CLIENT_ID = "1581588027984191490";
 const DISCORD_REDIRECT_URI = "com.auralis.mobile:/oauth2redirect/discord";
 
 function googleRedirectUriFor(clientId: string): string {
@@ -112,7 +113,8 @@ export function getOwnDiscordClientId(): string {
   const saved = localStorage.getItem(DISCORD_CLIENT_ID_KEY)?.trim();
   if (saved) return saved;
   return (
-    (import.meta.env.VITE_DISCORD_CLIENT_ID as string | undefined)?.trim() || ""
+    (import.meta.env.VITE_DISCORD_CLIENT_ID as string | undefined)?.trim() ||
+    DEFAULT_DISCORD_CLIENT_ID
   );
 }
 
